@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+ <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+ <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+ <title>HYDRA-S · Central de Monitoramento — protótipo</title>
+ <link rel="stylesheet" href="dashboard.css"><script src="twin-art.js" defer></script><script src="dashboard.js" defer></script>
+</head>
+<body>
+<svg class="icon-library" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs>
+ <symbol id="i-drop" viewBox="0 0 24 24"><path d="M12 2C9 7 5 10 5 15a7 7 0 0 0 14 0c0-5-4-8-7-13Z"/><path d="M8 15a4 4 0 0 0 4 4"/></symbol>
+ <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
+ <symbol id="i-pulse" viewBox="0 0 24 24"><path d="M2 12h5l3-8 4 16 3-8h5"/></symbol>
+ <symbol id="i-cpu" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="3"/><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3"/></symbol>
+ <symbol id="i-pump" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M2 9h3m14 6h3M8 21h8m-6-3-2 3m6-3 2 3m-4-14v5l4 2"/></symbol>
+ <symbol id="i-shield" viewBox="0 0 24 24"><path d="m12 2 8 4v6c0 5-8 10-8 10S4 17 4 12V6Z"/><path d="m8 12 3 3 5-6"/></symbol>
+ <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></symbol>
+ <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M5 3v18M12 3v18M19 3v18"/><path d="M2 8h6m1 8h6m1-9h6"/></symbol>
+ <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 4h16v13H9l-5 4Z"/><path d="M8 9h8m-8 4h5"/></symbol>
+ <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 5C8 2 3 4 3 4v15s5-2 9 1c4-3 9-1 9-1V4s-5-2-9 1Zm0 0v15"/></symbol>
+ <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14A9 9 0 0 1 10 3a9 9 0 1 0 10 11Z"/></symbol>
+ <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21v-3a8 8 0 0 1 16 0v3"/></symbol>
+ <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 10v7m0-10v1"/></symbol>
+ <symbol id="i-warn" viewBox="0 0 24 24"><path d="m12 3 10 18H2Z"/><path d="M12 9v5m0 3v1"/></symbol>
+ <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+ <symbol id="i-menu" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></symbol>
+</defs></svg>
+<a class="skip" href="#main">Ir ao conteúdo</a>
+<header class="mobile-header"><span><svg class="icon"><use href="#i-drop"/></svg>HYDRA-S</span><button id="menu-open" aria-label="Abrir navegação" aria-controls="navigation" aria-expanded="false"><svg class="icon"><use href="#i-menu"/></svg>Menu</button></header>
+<button class="backdrop" id="backdrop" aria-label="Fechar navegação" hidden></button>
+<aside class="sidebar" id="navigation" aria-label="Navegação ilustrativa">
+ <div class="brand"><div class="brand-symbol"><svg class="icon"><use href="#i-drop"/></svg></div><div><strong>HYDRA-S</strong><small>INTELIGÊNCIA HÍDRICA</small></div><button id="menu-close" aria-label="Fechar menu">×</button></div>
+ <nav aria-label="Áreas do sistema, apenas referência visual">
+  <p class="nav-caption">ESPAÇO DE OPERAÇÃO</p>
+  <span class="nav-item active" aria-current="page"><svg class="icon"><use href="#i-grid"/></svg>Visão Geral<span class="active-mark"></span></span>
+  <span class="nav-item"><svg class="icon"><use href="#i-pulse"/></svg>Histórico e Eventos</span>
+  <span class="nav-item"><svg class="icon"><use href="#i-sliders"/></svg>Configurações</span>
+  <span class="nav-item"><svg class="icon"><use href="#i-chat"/></svg>Assistente do Solo</span>
+  <p class="nav-caption divided">FERRAMENTAS E CONTA</p>
+  <span class="nav-item"><svg class="icon"><use href="#i-book"/></svg>Documentação</span>
+  <button class="nav-item" id="theme" aria-pressed="false"><svg class="icon"><use href="#i-moon"/></svg>Usar tema claro</button>
+  <span class="nav-item"><svg class="icon"><use href="#i-user"/></svg>Administração</span>
+ </nav>
+ <div class="sidebar-footer"><svg class="icon"><use href="#i-shield"/></svg><div><strong>Ambiente de apresentação</strong><small>Sem sessão ou conexão real</small></div></div>
+ <p class="sidebar-version">DASHBOARD 2.0 · PROTÓTIPO</p>
+</aside>
+<main id="main">
+ <div class="preview-banner"><span class="preview-label">PRÉVIA INTERATIVA</span><span>Dados ilustrativos. Nenhum comando é enviado.</span><label class="scenario-picker" for="scenario"><span class="sr-only">Cenário ilustrativo</span><select id="scenario"><option value="irrigation">Irrigação em andamento</option><option value="normal">Operação normal</option><option value="low">Caixa abaixo do mínimo</option><option value="wet">Solo acima do limiar</option><option value="sensor">Leitura de solo ausente</option><option value="pending">Comando pendente</option><option value="disconnected">Controlador desconectado</option><option value="stale">Telemetria vencida</option></select></label></div>
+ <header class="page-heading"><div><p class="eyebrow">HYDRA-S / VISÃO GERAL</p><h1>Central de Monitoramento</h1><p class="subtitle">O caminho da água. A condição de cada etapa.</p></div><div class="heading-state"><span class="simulation-tag">SIMULAÇÃO</span><span id="connection" class="connection">Conectado · exemplo</span></div></header>
+ <div class="context-bar"><span id="summary">Irrigação ilustrativa em andamento</span><span><svg class="icon"><use href="#i-clock"/></svg><span id="telemetry-time">Última telemetria: 14:32:08 · horário ilustrativo</span></span></div>
+ <section class="indicators" aria-label="Resumo ilustrativo do sistema">
+  <article class="indicator"><div class="indicator-label"><span>Controlador</span><svg class="icon"><use href="#i-cpu"/></svg></div><strong id="controller-value">Conectado</strong><p id="controller-detail">Controlador simulado · exemplo</p><span class="indicator-line"></span></article>
+  <article class="indicator"><div class="indicator-label"><span>Bombas</span><svg class="icon"><use href="#i-pump"/></svg></div><strong id="pumps-value">1 <small>de 3 em operação</small></strong><p id="pumps-detail">B03 · Irrigação</p><div class="pump-dots" aria-hidden="true"><i></i><i></i><i></i></div></article>
+  <article class="indicator"><div class="indicator-label"><span>Sensores</span><svg class="icon"><use href="#i-pulse"/></svg></div><strong id="sensors-value">Leituras válidas</strong><p id="sensors-detail">Solo, ambiente e níveis · exemplo</p><span class="indicator-line"></span></article>
+  <article class="indicator"><div class="indicator-label"><span>Alertas e bloqueios</span><svg class="icon"><use href="#i-shield"/></svg></div><strong id="alerts-value">Sem bloqueios</strong><p id="alerts-detail">Nenhum alerta neste cenário</p><span class="indicator-line"></span></article>
+ </section>
+ <div class="workspace">
+  <section class="diagnostic panel" aria-labelledby="diagnostic-title">
+   <header class="section-heading"><div><span class="eyebrow">LEITURA OPERACIONAL</span><h2 id="diagnostic-title">Diagnóstico do Sistema</h2></div><svg class="icon"><use href="#i-pulse"/></svg></header>
+   <div class="diagnostic-result" id="diagnostic-result"><span class="diagnostic-symbol"><svg class="icon" id="diagnostic-icon"><use href="#i-check"/></svg></span><span id="diagnostic-category">OPERAÇÃO NORMAL · EXEMPLO</span><h3 id="diagnostic-headline">Irrigação em andamento</h3><p id="diagnostic-message"></p></div>
+   <dl class="diagnostic-facts"><div><dt>Condição apresentada</dt><dd id="diagnostic-condition"></dd></div><div><dt>Orientação de leitura</dt><dd id="diagnostic-guidance"></dd></div></dl>
+   <a class="circuit-anchor" href="#digital-twin">Ver estado no circuito</a>
+   <p class="diagnostic-note"><svg class="icon"><use href="#i-info"/></svg>Diagnóstico ilustrativo, sem consulta à IA. Nenhuma conexão operacional.</p>
+  </section>
+  <section class="twin panel" id="digital-twin" aria-labelledby="twin-title">
+   <header class="section-heading"><div><span class="eyebrow">DIGITAL TWIN / CIRCUITO HÍDRICO</span><h2 id="twin-title">Da origem ao cultivo.</h2></div><div class="mode" aria-label="Modo ilustrativo, controles indisponíveis"><button disabled>AUTO</button><button class="selected" disabled>MANUAL</button></div></header>
+   <div class="scene-toolbar"><span><i class="live-indicator"></i><span id="scene-status">B03 ligada · exemplo visual</span></span><span>Rio · Poço · Caixa · Plantação</span></div>
+   <div id="scene" class="scene" aria-label="Circuito conceitual, valores ilustrativos"></div>
+   <p class="scene-note">Valores ilustrativos; alturas sem escala física. Animação não comprova vazão.</p>
+   <div class="float-strip" aria-label="Cinco boias ilustrativas"><span>BOIAS</span><span data-float="0"></span><span data-float="1"></span><span data-float="2"></span><span data-float="3"></span><span data-float="4"></span></div>
+   <div class="operation-heading"><h3>Operação das bombas</h3><span>Prévia · comandos desativados</span></div>
+   <div class="pump-deck" id="pump-deck"></div>
+   <p class="safety-note"><svg class="icon"><use href="#i-shield"/></svg>Travas, permissões e confirmação permanecem no controlador. Firmware NÃO VALIDADO fisicamente.</p>
+  </section>
+  <section class="readings panel" aria-labelledby="readings-title"><header class="section-heading"><div><span class="eyebrow">CONTEXTO DO CULTIVO</span><h2 id="readings-title">Sensores e água</h2></div><svg class="icon"><use href="#i-drop"/></svg></header>
+   <div class="readings-grid"><div><span>Umidade do solo</span><strong id="soil-reading">24<small>%</small></strong><p>Escala relativa · exemplo</p></div><div><span>Temperatura</span><strong id="temperature-reading">29,5<small>°C</small></strong><p>Ambiente · exemplo</p></div><div><span>Umidade do ar</span><strong id="air-reading">68<small>%</small></strong><p>Umidade relativa · exemplo</p></div><div><span>Nível da caixa</span><strong id="box-reading">58<small>%</small></strong><p>Nível virtual · exemplo</p></div></div>
+   <div class="water-estimate"><svg class="icon"><use href="#i-info"/></svg><div><strong>Consumo de água <span>ESTIMATIVA</span></strong><p>Indisponível neste exemplo, sem vazão calibrada.</p></div></div>
+  </section>
+  <section class="events panel" aria-labelledby="events-title"><header class="section-heading"><div><span class="eyebrow">ACOMPANHAMENTO</span><h2 id="events-title">Eventos recentes</h2></div><span class="example-tag">EXEMPLOS</span></header><ol id="event-list"></ol><p class="events-note">Uma síntese local da prévia. O histórico completo permanece em sua seção.</p></section>
+ </div>
+ <footer class="prototype-controls"><div><strong>Uma proposta visual, oito condições para avaliar.</strong><p>Use o seletor no topo para explorar os exemplos. Nenhum deles consulta ou altera o HYDRA-S.</p></div><span class="example-tag">AVALIAÇÃO DE DESIGN</span></footer>
+ <p class="footer-note">HYDRA-S · PROTÓTIPO INDEPENDENTE · SIMULAÇÃO · sem integração operacional</p>
+ <div class="sr-only" id="scenario-announcement" role="status" aria-live="polite"></div>
+</main>
+</body></html>
