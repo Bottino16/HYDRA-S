@@ -1,0 +1,51 @@
+[
+  {
+    "content": 375,
+    "panelsInside": true,
+    "scenario": "irrigation",
+    "visibleScene": [
+      "dt-scene scene-mobile"
+    ],
+    "width": 390
+  },
+  {
+    "content": 345,
+    "panelsInside": true,
+    "visibleScene": [
+      "dt-scene scene-mobile"
+    ],
+    "width": 360
+  },
+  {
+    "content": 753,
+    "panelsInside": true,
+    "visibleScene": [
+      "dt-scene scene-tablet"
+    ],
+    "width": 768
+  },
+  {
+    "content": 1009,
+    "panelsInside": true,
+    "visibleScene": [
+      "dt-scene scene-tablet"
+    ],
+    "width": 1024
+  },
+  {
+    "content": 1905,
+    "panelsInside": true,
+    "visibleScene": [
+      "dt-scene scene-desktop"
+    ],
+    "width": 1920
+  },
+  {
+    "content": 1425,
+    "panelsInside": true,
+    "visibleScene": [
+      "dt-scene scene-desktop"
+    ],
+    "width": 1440
+  }
+]
