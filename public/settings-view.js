@@ -1,7 +1,7 @@
 // Apresentação somente: nenhum acesso à API ou comando operacional.
 (()=>{
  if(window.sdaSettings)return;
- const profileLabel=name=>String(name).replace(/^[\p{Extended_Pictographic}\uFE0F\u200D\s]+/u,'').trim();
+ const profileLabel=name=>String(name).replace(/^[\p{Extended_Pictographic}\p{Emoji_Modifier}\uFE0F\u200D\s]+/u,'').trim()||'Perfil personalizado';
  const artPaths={
   cactus:['M38 83h44l-7 23H45Z','M54 83V37c0-16 15-16 15 0v46M54 62H41c-8 0-10-5-10-12V39m38 18h12c7 0 9-5 9-11V31','M61 27v54M47 93h26'],
   grass:['M22 96h78l-8 10H30Z','M60 96C57 71 37 56 25 54c18 1 29 14 35 42Zm0 0c-1-33 6-51 21-64-7 21-13 44-21 64Zm0 0c14-27 28-35 41-35-17 12-25 23-41 35Zm-14 0C37 79 30 76 17 75M76 96c7-17 15-22 23-23','M60 96V61'],
