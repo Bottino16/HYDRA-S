@@ -15,7 +15,7 @@
   const base=document.createElementNS(ns,'ellipse');base.setAttribute('cx','60');base.setAttribute('cy','106');base.setAttribute('rx','45');base.setAttribute('ry','7');base.setAttribute('class','crop-shadow');svg.append(base);
   artPaths[kind].forEach((d,i)=>{const path=document.createElementNS(ns,'path');path.setAttribute('d',d);path.setAttribute('class',['crop-pot','crop-plant','crop-vein'][i]);svg.append(path);});return svg;
  }
- let confirmedSchedule=null,submittedSchedule=null,draftDays=[],scheduleStage='loading';
+ let confirmedSchedule=null,submittedSchedule=null,draftDays=[],scheduleStage='loading',saveWasDisabled=false;
  const snapshot=c=>({hora:c.hora,duracao:c.duracao,ativo:c.ativo,diasMes:[...(c.diasMes||[])],perfilPlantaId:String(c.perfilPlantaId??document.getElementById('seletorPlanta')?.value??'')});
  function scheduleDraft(){return {hora:document.getElementById('input-hora')?.value,duracao:Number(document.getElementById('input-duracao')?.value),ativo:document.getElementById('input-ativo')?.value==='on',diasMes:[...draftDays],perfilPlantaId:document.getElementById('seletorPlanta')?.value};}
  const scheduleKey=c=>JSON.stringify([String(c.perfilPlantaId),c.hora,Number(c.duracao),!!c.ativo,[...c.diasMes].sort((a,b)=>a-b)]);
@@ -29,11 +29,11 @@
   const save=document.getElementById('schedule-save');if(save){save.setAttribute('aria-busy',String(!!submittedSchedule));save.textContent=submittedSchedule?'Salvando…':'Gravar configuração';}
  }
  function scheduleConfirmed(c){confirmedSchedule=snapshot(c);draftDays=[...(c.diasMes||[])];scheduleStage='ready';renderSchedule();}
- function scheduleSaving(c){submittedSchedule=snapshot(c);scheduleStage='saving';renderSchedule();}
- function scheduleFinished(ok){if(ok&&submittedSchedule)confirmedSchedule=submittedSchedule;submittedSchedule=null;scheduleStage=ok?'ready':'error';renderSchedule();}
+ function scheduleSaving(c){const save=document.getElementById('schedule-save');saveWasDisabled=!!save?.disabled;if(save)save.disabled=true;submittedSchedule=snapshot(c);scheduleStage='saving';renderSchedule();}
+ function scheduleFinished(ok){if(ok&&submittedSchedule)confirmedSchedule=submittedSchedule;submittedSchedule=null;scheduleStage=ok?'ready':'error';const save=document.getElementById('schedule-save');if(save)save.disabled=saveWasDisabled;renderSchedule();}
  function feedback(id,text,state='info'){const el=document.getElementById(id);if(el){el.textContent=text;el.dataset.state=state;}if(id==='schedule-feedback'){if(state==='loading'&&!submittedSchedule)scheduleStage='loading';else if(state==='error')scheduleStage='error';else if(state==='warning'&&!submittedSchedule)scheduleStage='ready';renderSchedule();}}
  function profiles(items,selected){
-  const root=document.getElementById('settings-profile-cards');if(!root)return;root.replaceChildren();
+  const root=document.getElementById('settings-profile-cards');if(!root)return;const restoreFocus=root.contains(document.activeElement);root.replaceChildren();
   for(const profile of items){const card=document.createElement('article');card.className='settings-profile';const active=String(profile.id)===String(selected);card.classList.toggle('is-selected',active);
    const choice=document.createElement('button');choice.type='button';choice.className='profile-choice';choice.setAttribute('aria-pressed',String(active));choice.setAttribute('aria-label','Selecionar perfil '+profileLabel(profile.nome));choice.disabled=!!document.getElementById('seletorPlanta')?.disabled;choice.append(illustration(profile.nome));
    const copy=document.createElement('div');copy.className='profile-copy';
@@ -41,6 +41,7 @@
    choice.addEventListener('click',()=>{const select=document.getElementById('seletorPlanta');if(!select||select.disabled||select.value===String(profile.id))return;select.value=String(profile.id);window.atualizarLimiteIdeal();});card.append(choice);root.append(card);
   }
   const current=items.find(p=>String(p.id)===String(selected));const context=document.getElementById('settings-schedule-profile');if(context)context.textContent=current?'Rotina de '+profileLabel(current.nome):'Nenhum perfil selecionado';
+  if(restoreFocus)root.querySelector('[aria-pressed=true]')?.focus({preventScroll:true});
   renderSchedule();
  }
  function days(values){draftDays=[...values];const el=document.getElementById('settings-days');if(el)el.textContent=values.length?'Dias selecionados: '+values.join(', '):'Nenhum dia selecionado.';renderSchedule();}
