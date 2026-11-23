@@ -15,7 +15,23 @@
   const base=document.createElementNS(ns,'ellipse');base.setAttribute('cx','60');base.setAttribute('cy','106');base.setAttribute('rx','45');base.setAttribute('ry','7');base.setAttribute('class','crop-shadow');svg.append(base);
   artPaths[kind].forEach((d,i)=>{const path=document.createElementNS(ns,'path');path.setAttribute('d',d);path.setAttribute('class',['crop-pot','crop-plant','crop-vein'][i]);svg.append(path);});return svg;
  }
- function feedback(id,text,state='info'){const el=document.getElementById(id);if(el){el.textContent=text;el.dataset.state=state;}}
+ let confirmedSchedule=null,submittedSchedule=null,draftDays=[],scheduleStage='loading';
+ const snapshot=c=>({hora:c.hora,duracao:c.duracao,ativo:c.ativo,diasMes:[...(c.diasMes||[])],perfilPlantaId:String(c.perfilPlantaId??document.getElementById('seletorPlanta')?.value??'')});
+ function scheduleDraft(){return {hora:document.getElementById('input-hora')?.value,duracao:Number(document.getElementById('input-duracao')?.value),ativo:document.getElementById('input-ativo')?.value==='on',diasMes:[...draftDays],perfilPlantaId:document.getElementById('seletorPlanta')?.value};}
+ const scheduleKey=c=>JSON.stringify([String(c.perfilPlantaId),c.hora,Number(c.duracao),!!c.ativo,[...c.diasMes].sort((a,b)=>a-b)]);
+ function renderSchedule(){
+  const badge=document.getElementById('schedule-state');if(!badge)return;
+  const draft=scheduleDraft(),known=confirmedSchedule?.perfilPlantaId===draft.perfilPlantaId,saved=known?confirmedSchedule:null,dirty=!saved||scheduleKey(saved)!==scheduleKey(draft);
+  const state=submittedSchedule?'saving':scheduleStage==='loading'?'loading':scheduleStage==='error'?'error':dirty?'draft':'confirmed';
+  badge.dataset.state=state;badge.textContent={saving:'Salvando configuração…',loading:'Carregando rotina…',error:'Não confirmado · confira a mensagem',draft:'Alterações pendentes',confirmed:'Configuração confirmada'}[state];
+  for(const [id,value]of [['schedule-saved-time',saved?.hora??'Sem dados'],['schedule-saved-duration',saved?String(saved.duracao)+' min':'Sem dados'],['schedule-saved-active',saved?(saved.ativo?'Ativada':'Desativada'):'Sem dados']]){const el=document.getElementById(id);if(el)el.textContent=value;}
+  const note=document.getElementById('schedule-draft-note');if(note)note.textContent=dirty?'Os campos abaixo são um rascunho. Gravar configuração envia as alterações.':'Os campos correspondem à última configuração confirmada.';
+  const save=document.getElementById('schedule-save');if(save){save.setAttribute('aria-busy',String(!!submittedSchedule));save.textContent=submittedSchedule?'Salvando…':'Gravar configuração';}
+ }
+ function scheduleConfirmed(c){confirmedSchedule=snapshot(c);draftDays=[...(c.diasMes||[])];scheduleStage='ready';renderSchedule();}
+ function scheduleSaving(c){submittedSchedule=snapshot(c);scheduleStage='saving';renderSchedule();}
+ function scheduleFinished(ok){if(ok&&submittedSchedule)confirmedSchedule=submittedSchedule;submittedSchedule=null;scheduleStage=ok?'ready':'error';renderSchedule();}
+ function feedback(id,text,state='info'){const el=document.getElementById(id);if(el){el.textContent=text;el.dataset.state=state;}if(id==='schedule-feedback'){if(state==='loading'&&!submittedSchedule)scheduleStage='loading';else if(state==='error')scheduleStage='error';else if(state==='warning'&&!submittedSchedule)scheduleStage='ready';renderSchedule();}}
  function profiles(items,selected){
   const root=document.getElementById('settings-profile-cards');if(!root)return;root.replaceChildren();
   for(const profile of items){const card=document.createElement('article');card.className='settings-profile';const active=String(profile.id)===String(selected);card.classList.toggle('is-selected',active);
@@ -25,17 +41,25 @@
    choice.addEventListener('click',()=>{const select=document.getElementById('seletorPlanta');if(!select||select.disabled||select.value===String(profile.id))return;select.value=String(profile.id);window.atualizarLimiteIdeal();});card.append(choice);root.append(card);
   }
   const current=items.find(p=>String(p.id)===String(selected));const context=document.getElementById('settings-schedule-profile');if(context)context.textContent=current?'Rotina de '+profileLabel(current.nome):'Nenhum perfil selecionado';
+  renderSchedule();
  }
- function days(values){const el=document.getElementById('settings-days');if(el)el.textContent=values.length?'Dias selecionados: '+values.join(', '):'Nenhum dia selecionado.';}
- window.sdaSettings={profiles,days,feedback,profileLabel};
+ function days(values){draftDays=[...values];const el=document.getElementById('settings-days');if(el)el.textContent=values.length?'Dias selecionados: '+values.join(', '):'Nenhum dia selecionado.';renderSchedule();}
+ function calendar(){const root=document.getElementById('calendario-dias-mes'),count=root?.querySelectorAll('[aria-pressed=true]').length??0;const el=document.getElementById('calendar-selection');if(el)el.textContent=count+' dia(s) marcado(s) · seleção ainda não gravada';}
+ window.sdaSettings={profiles,days,feedback,profileLabel,scheduleConfirmed,scheduleSaving,scheduleFinished,calendar};
  document.addEventListener('DOMContentLoaded',()=>{
   // Aviso local, sem salvar automaticamente nem recriar os campos na navegação.
   document.querySelector('.settings-schedule')?.addEventListener('input',()=>feedback('schedule-feedback','Alterações no formulário ainda não enviadas.','warning'));
+  document.querySelector('.settings-schedule')?.addEventListener('change',renderSchedule);
+  document.getElementById('calendario-dias-mes')?.addEventListener('keydown',event=>{
+   const buttons=[...event.currentTarget.querySelectorAll('button')],at=buttons.indexOf(event.target);if(at<0)return;
+   const target={ArrowLeft:at-1,ArrowRight:at+1,ArrowUp:at-7,ArrowDown:at+7,Home:0,End:buttons.length-1}[event.key];
+   if(target!==undefined){event.preventDefault();buttons[Math.max(0,Math.min(buttons.length-1,target))]?.focus();}
+  });
   for(const id of ['modal-perfil','modal-calendario']){
    const modal=document.getElementById(id);if(!modal)continue;let previous,open=false;
    const controls=()=>[...modal.querySelectorAll('*')].filter(el=>['INPUT','BUTTON','SELECT','TEXTAREA'].includes(el.tagName)&&!el.disabled&&el.type!=='hidden');
    const observer=new MutationObserver(()=>{const visible=modal.style.display==='flex';if(visible===open)return;open=visible;if(open){previous=document.activeElement;controls()[0]?.focus();}else{previous?.focus();previous=null;}});observer.observe(modal,{attributes:true,attributeFilter:['style']});
-   modal.addEventListener('keydown',event=>{if(event.key!=='Tab')return;const items=controls(),first=items[0],last=items.at(-1);if(event.shiftKey&&document.activeElement===first){event.preventDefault();last?.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first?.focus();}});
+   modal.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();if(id==='modal-perfil')window.fecharModalPerfil();else window.fecharCalendario();return;}if(event.key!=='Tab')return;const items=controls(),first=items[0],last=items.at(-1);if(event.shiftKey&&document.activeElement===first){event.preventDefault();last?.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first?.focus();}});
   }
  });
 })();

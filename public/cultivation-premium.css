@@ -23,3 +23,29 @@
 #settings-section .profile-copy h4{font-size:16px;margin:8px 0 6px;line-height:1.5}
 #settings-section .profile-copy p{font-size:12px;line-height:1.6}
 #modal-perfil .modal-content{border-top:2px solid var(--accent);background:linear-gradient(150deg,var(--accent-glow),transparent 45%),var(--bg-card)}
+#settings-section .settings-schedule .settings-context{margin:0 0 18px;border:1px solid var(--border-color);border-left:3px solid var(--accent);border-radius:10px;font-size:14px;line-height:1.6}
+#settings-section .schedule-saved{padding:18px;margin-bottom:14px;border-radius:13px;background:var(--bg-panel);border:1px solid var(--border-color)}
+#settings-section .schedule-saved-heading{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between}
+#settings-section .schedule-saved-heading>span{font-size:9px;line-height:1.7;letter-spacing:.12em;color:var(--text-secondary)}
+#settings-section #schedule-state{font-size:11px;line-height:1.6;color:var(--accent)}
+#settings-section #schedule-state[data-state=draft]{color:var(--warning)}
+#settings-section #schedule-state[data-state=error]{color:var(--danger)}
+#settings-section #schedule-state[data-state=confirmed]{color:var(--success)}
+#settings-section .schedule-saved dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:18px 0 0}
+#settings-section .schedule-saved dl>div{min-width:0}
+#settings-section .schedule-saved dt{font-size:11px;line-height:1.6;color:var(--text-secondary)}
+#settings-section .schedule-saved dd{font-size:17px;font-weight:600;line-height:1.5;margin:4px 0 0;overflow-wrap:anywhere}
+#settings-section .settings-schedule .field-caption{display:flex;align-items:center;gap:7px}
+#settings-section .field-caption svg{width:17px;height:17px;fill:none;stroke:var(--accent);stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
+#settings-section .settings-schedule .settings-field :is(input,select){border-radius:10px;border-color:var(--border-color);padding:12px}
+#settings-section .settings-schedule #input-hora{font-size:24px;font-variant-numeric:tabular-nums}
+#settings-section .settings-schedule .settings-calendar{padding:16px 0;gap:12px;margin:0 0 14px}
+#settings-section .settings-schedule .settings-calendar p{font-size:12px;line-height:1.7;max-width:42ch}
+#settings-section .settings-schedule #schedule-save{box-shadow:0 5px 18px var(--accent-glow)}
+#settings-section .settings-schedule #schedule-save[aria-busy=true]{cursor:progress;opacity:.8}
+#modal-calendario .modal-content{border-top:2px solid var(--accent);background:linear-gradient(150deg,var(--accent-glow),transparent 45%),var(--bg-card)}
+#modal-calendario .calendar-selection{padding:10px 12px;border-radius:9px;background:var(--bg-panel);font-size:12px;line-height:1.7;color:var(--text-secondary)}
+#modal-calendario .month-picker{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin-top:18px}
+#modal-calendario .day-box-month{box-sizing:border-box;min-width:0;min-height:44px;border:1px solid var(--border-color);border-radius:9px;font-size:14px;font-variant-numeric:tabular-nums;transition:background-color .15s,border-color .15s}
+#modal-calendario .day-box-month.selected{font-weight:700;border:2px solid var(--text-primary);background:var(--accent);color:var(--bg-base)}
+#modal-calendario .day-box-month:focus-visible{outline:3px solid var(--accent);outline-offset:2px}

@@ -503,11 +503,13 @@ O gráfico aparecerá quando houver dados.</p>
         <section class="settings-card settings-schedule" data-section-target="settings" aria-labelledby="schedule-heading">
             <header class="settings-card-heading"><span class="settings-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 2v4m8-4v4M3 9h18M4 4h16v17H4Zm8 8v4l3 1"/></svg></span><div><span class="hydra-eyebrow">02 / DEFINA A ROTINA</span><h3 id="schedule-heading">Agendamento de irrigação</h3><p>O tempo certo para o perfil escolhido.</p></div></header>
             <p id="settings-schedule-profile" class="settings-context"></p>
-            <div class="settings-fields"><label class="settings-field" for="input-hora">Horário<input type="time" id="input-hora"></label><label class="settings-field" for="input-duracao">Duração (min)<input type="number" id="input-duracao" placeholder="Duração (min)"></label></div>
+            <div class="schedule-saved"><div class="schedule-saved-heading"><span>ÚLTIMA CONFIRMAÇÃO DO BACKEND</span><strong id="schedule-state" role="status">Carregando rotina…</strong></div><dl><div><dt>Horário salvo</dt><dd id="schedule-saved-time">Sem dados</dd></div><div><dt>Duração salva</dt><dd id="schedule-saved-duration">Sem dados</dd></div><div><dt>Automação salva</dt><dd id="schedule-saved-active">Sem dados</dd></div></dl></div>
+            <p id="schedule-draft-note" class="settings-note">Aguardando a configuração confirmada.</p>
+            <div class="settings-fields"><label class="settings-field" for="input-hora"><span class="field-caption"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg>Horário</span><input type="time" id="input-hora"></label><label class="settings-field" for="input-duracao"><span class="field-caption"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 2h6m-3 0v3m0 5v5m5-9 2-2"/><circle cx="12" cy="14" r="8"/></svg>Duração (min)</span><input type="number" id="input-duracao" placeholder="Duração (min)"></label></div>
             <label class="settings-field" for="input-ativo">Automação<select id="input-ativo"><option value="on">Ativada</option><option value="off">Desativada</option></select></label>
             <div class="settings-calendar"><div><strong>Dias do mês</strong><p id="settings-days" class="settings-note">Consulte os dias no calendário.</p></div><button class="btn btn-outline" onclick="abrirCalendario()">Selecionar dias</button></div>
             <p class="settings-note">Confirmar os dias prepara a seleção. Use Gravar configuração para enviar o agendamento. Todas as travas continuam obrigatórias.</p>
-            <div class="settings-actions"><button class="btn btn-primary" onclick="salvarAgendamento()">Gravar configuração</button></div><p id="schedule-feedback" class="settings-feedback" role="status"></p>
+            <div class="settings-actions"><button id="schedule-save" class="btn btn-primary" onclick="salvarAgendamento()">Gravar configuração</button></div><p id="schedule-feedback" class="settings-feedback" role="status"></p>
         </section>
 
     </div>
@@ -536,6 +538,7 @@ O gráfico aparecerá quando houver dados.</p>
     <div class="modal-content">
         <h3 id="calendar-title" style="margin-top: 0; font-size: 20px; display: flex; align-items: center; gap: 10px;"><i class="ph ph-calendar-check" style="color: var(--accent);"></i> Dias de Ativação</h3>
         <p style="font-size: 14px; color: var(--text-secondary);">Selecione em quais dias do mês a automação deve atuar.</p>
+        <p id="calendar-selection" class="calendar-selection" role="status">Nenhum dia marcado.</p>
         <div class="month-picker" id="calendario-dias-mes"></div>
         <button class="btn btn-primary" style="margin-top: 28px;" onclick="fecharCalendario()">Confirmar Seleção</button>
     </div>
@@ -790,8 +793,9 @@ O gráfico aparecerá quando houver dados.</p>
         if(!Number.isInteger(Number(perfilAtivoId)))return;
         window.sdaSettings?.feedback('schedule-feedback','Carregando agendamento…','loading');
         try {
+        const profileForView=perfilAtivoId;
         const response=await window.sdaRequest('/api/agendamento?perfil='+encodeURIComponent(perfilAtivoId));
-        if(response.ok){const c=await response.json();document.getElementById('input-hora').value=c.hora;document.getElementById('input-duracao').value=c.duracao;document.getElementById('input-ativo').value=c.ativo?'on':'off';diasMesSelecionados=c.diasMes||[];window.sdaSettings?.days(diasMesSelecionados);window.sdaSettings?.feedback('schedule-feedback','Agendamento carregado.');}
+        if(response.ok){const c=await response.json();document.getElementById('input-hora').value=c.hora;document.getElementById('input-duracao').value=c.duracao;document.getElementById('input-ativo').value=c.ativo?'on':'off';diasMesSelecionados=c.diasMes||[];window.sdaSettings?.days(diasMesSelecionados);window.sdaSettings?.scheduleConfirmed({...c,perfilPlantaId:profileForView});window.sdaSettings?.feedback('schedule-feedback','Agendamento carregado.');}
         else window.sdaSettings?.feedback('schedule-feedback',(await response.json()).mensagem||'Agendamento indisponível.','error');
         } catch { window.sdaSettings?.feedback('schedule-feedback','Não foi possível consultar o agendamento.','error'); }
     }
@@ -830,6 +834,7 @@ O gráfico aparecerá quando houver dados.</p>
         document.getElementById('input-ativo').value = config.ativo ? "on" : "off";
         diasMesSelecionados = config.diasMes || [];
         window.sdaSettings?.days(diasMesSelecionados);
+        window.sdaSettings?.scheduleConfirmed(config);
     });
 
     socket.on('connect', () => {
@@ -878,17 +883,20 @@ O gráfico aparecerá quando houver dados.</p>
             };
             container.appendChild(div);
         }
+        window.sdaSettings?.calendar();
     }
 
     async function salvarAgendamento() {
         const dados={hora:document.getElementById('input-hora').value,duracao:Number(document.getElementById('input-duracao').value),ativo:document.getElementById('input-ativo').value==='on',diasMes:diasMesSelecionados,perfilPlantaId:Number(perfilAtivoId)};
+        window.sdaSettings?.scheduleSaving(dados);
         window.sdaSettings?.feedback('schedule-feedback','Enviando agendamento…','loading');
         try {
         const response=await window.sdaRequest('/api/agendamento',{method:'PUT',body:JSON.stringify(dados)});
         const message=response.ok?'Agendamento salvo.':(await response.json()).mensagem;
         showToast(message,response.ok?'success':'error');
         window.sdaSettings?.feedback('schedule-feedback',message,response.ok?'success':'error');
-        } catch { window.sdaSettings?.feedback('schedule-feedback','Não foi possível enviar o agendamento. Seus valores continuam no formulário.','error'); }
+        window.sdaSettings?.scheduleFinished(response.ok);
+        } catch { window.sdaSettings?.scheduleFinished(false);window.sdaSettings?.feedback('schedule-feedback','Não foi possível enviar o agendamento. Seus valores continuam no formulário.','error'); }
 
     }
     async function regarManual() {
