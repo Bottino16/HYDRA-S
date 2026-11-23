@@ -53,13 +53,17 @@ document.addEventListener('DOMContentLoaded',async()=>{
  }
  const digitalTwin=window.HydraDigitalTwin.mount(circuit,{track,tanks,links});
  const deck=circuit.querySelector('.dt-pump-deck');deck.classList.add('with-diagnosis');
+ const technicalIcon=(parent,path)=>{const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');svg.classList.add('operation-icon');const shape=document.createElementNS(svg.namespaceURI,'path');shape.setAttribute('d',path);svg.append(shape);parent.prepend(svg);};
+ pumpCards.forEach(({card},i)=>technicalIcon(card,['M3 16h4V8h10v8h4M7 12h10M12 8V3m-3 3 3-3 3 3M9 20h6','M3 8h15m-3-3 3 3-3 3M21 16H6m3-3-3 3 3 3','M12 3v10M8 9l4 4 4-4M4 17h16M6 21l2-4m4 4v-4m6 4-2-4'][i]));
  const diagnosis=node('aside',undefined,deck,'pump-diagnosis');diagnosis.id='pump-diagnosis';diagnosis.setAttribute('aria-labelledby','pump-diagnosis-title');
+ technicalIcon(diagnosis,'M3 12h4l3-7 4 14 3-7h4');
  node('span','LEITURA OPERACIONAL',diagnosis,'diagnosis-eyebrow');node('h3','Diagnóstico do Sistema',diagnosis).id='pump-diagnosis-title';
  const diagnosisStatus=node('strong','Estado não confirmado',diagnosis,'diagnosis-status');diagnosisStatus.setAttribute('role','status');
  const diagnosisMessage=node('p','Aguardando telemetria válida do controlador.',diagnosis,'diagnosis-message');
- const facts=node('dl',undefined,diagnosis,'diagnosis-facts'),diagnosisFacts={};
+ const diagnosisDetails=node('details',undefined,diagnosis,'diagnosis-details');node('summary','Conexão, sensores e orientações',diagnosisDetails);
+ const facts=node('dl',undefined,diagnosisDetails,'diagnosis-facts'),diagnosisFacts={};
  for(const [key,label]of [['connection','Controlador'],['pumps','Saídas das bombas'],['sensors','Sensores'],['mode','Modo']]){const row=node('div',undefined,facts);node('dt',label,row);diagnosisFacts[key]=node('dd','Sem dados',row);}
- const diagnosisGuide=node('p','Nenhum comando é enviado por este diagnóstico.',diagnosis,'diagnosis-guide');
+ const diagnosisGuide=node('p','Nenhum comando é enviado por este diagnóstico.',diagnosisDetails,'diagnosis-guide');
  function renderDiagnosis(state){
   const connected=state.connected===true,percent=v=>typeof v==='number'&&Number.isFinite(v)&&v>=0&&v<=100;
   const floats=Array.isArray(state.boias)&&state.boias.length===5&&state.boias.every(v=>typeof v==='boolean');

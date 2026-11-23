@@ -137,6 +137,16 @@ test('Diagnóstico: alertas globais, contradições e ausência de inferências 
 test('Diagnóstico: mesma informação para CLIENTE sem ganhar comandos, sem HTML externo',async t=>{
  const f=await fixture(t,false),card=f.d.getElementById('pump-diagnosis');
  f.events.estado_sistema({...f.state,temperatura:25,umidade_ar:60,modo:'<img src=x onerror=alert(1)>',alertas:'<svg>'});
- assert.equal(card.querySelector('img,svg,script'),null);assert.equal(card.dataset.state,'unknown');
+ assert.equal(card.querySelector('img,script'),null);assert.equal(card.querySelectorAll('svg').length,1);assert.equal(card.querySelector('svg').getAttribute('aria-hidden'),'true');assert.equal(card.dataset.state,'unknown');
  assert.ok([...f.d.querySelectorAll('.pump-actions button,.mode-switch button')].every(b=>b.disabled));assert.equal(f.calls.length,1);
+});
+
+test('Central V2: ícones técnicos, detalhes nativos e alerta sempre fora da área recolhida',async t=>{
+ const f=await fixture(t),card=f.d.getElementById('pump-diagnosis'),details=card.querySelector('details');
+ assert.equal(f.d.querySelectorAll('.operation-icon').length,4);assert.equal(details.open,false);
+ assert.ok(details.querySelector('.diagnosis-facts'));assert.ok(details.querySelector('.diagnosis-guide'));
+ assert.equal(card.querySelector('.diagnosis-status').closest('details'),null);assert.equal(card.querySelector('.diagnosis-message').closest('details'),null);
+ f.events.estado_sistema({...f.state,alertas:8});assert.match(card.querySelector('.diagnosis-status').textContent,/Falha de sensor/);assert.equal(details.open,false);
+ details.querySelector('summary').click();assert.equal(details.open,true);f.events.estado_sistema({...f.state,temperatura:25,umidade_ar:60});assert.equal(details.open,true);
+ assert.equal(f.calls.length,1);assert.equal(f.d.querySelectorAll('.pump-start,.pump-stop').length,6);assert.equal(f.d.querySelectorAll('.legacy-manual').length,1);
 });
