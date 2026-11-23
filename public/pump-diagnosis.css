@@ -1,0 +1,19 @@
+/* Only the operation deck: the approved Digital Twin scene is unchanged. */
+#overview-section .digital-twin .dt-pump-deck.with-diagnosis{grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;align-items:start}
+#overview-section .digital-twin .with-diagnosis>.circuit-link .pump-card{padding-right:0;border-right:0}
+#overview-section .pump-diagnosis{min-width:0;padding:20px;border:1px solid var(--line);border-top:2px solid var(--cyan);border-radius:14px;background:linear-gradient(145deg,color-mix(in srgb,var(--cyan) 5%,var(--panel)),var(--panel));color:var(--ink)}
+#overview-section .pump-diagnosis .diagnosis-eyebrow{font-size:10px;letter-spacing:.14em;color:var(--cyan);font-weight:600}
+#overview-section .pump-diagnosis h3{font-size:18px;line-height:1.35;margin:8px 0 18px;letter-spacing:-.02em}
+#overview-section .diagnosis-status{display:block;font-size:15px;line-height:1.5;color:var(--muted)}
+#overview-section .diagnosis-status::before{content:'';display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:8px;background:currentColor;vertical-align:middle}
+#overview-section .pump-diagnosis[data-state=available] .diagnosis-status{color:var(--green)}
+#overview-section .pump-diagnosis[data-state=warning] .diagnosis-status{color:var(--dt-warning)}
+#overview-section .pump-diagnosis[data-state=critical] .diagnosis-status{color:var(--dt-danger)}
+#overview-section .pump-diagnosis .diagnosis-message,#overview-section .pump-diagnosis .diagnosis-guide{font-size:12px;line-height:1.7;color:var(--muted);margin:9px 0 0;overflow-wrap:anywhere}
+#overview-section .diagnosis-facts{margin:16px 0 0;padding:0;border-top:1px solid var(--line)}
+#overview-section .diagnosis-facts>div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;padding:9px 0;border-bottom:1px solid var(--line);font-size:12px;line-height:1.5}
+#overview-section .diagnosis-facts dt{color:var(--muted)}
+#overview-section .diagnosis-facts dd{margin:0;color:var(--ink);overflow-wrap:anywhere}
+#overview-section .pump-diagnosis .diagnosis-guide{font-size:11px;margin-top:14px}
+@media(min-width:1800px){#overview-section .digital-twin .dt-pump-deck.with-diagnosis{grid-template-columns:repeat(4,minmax(0,1fr));gap:22px}}
+@media(max-width:700px){#overview-section .digital-twin .dt-pump-deck.with-diagnosis{grid-template-columns:1fr;gap:20px}#overview-section .pump-diagnosis{padding:18px}}

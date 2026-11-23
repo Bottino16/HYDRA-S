@@ -51,7 +51,7 @@ test('DT-1: cena única sem colunas V6, com boias e controles preservados',async
  const f=await fixture(t),track=f.d.querySelector('.circuit-track');
  assert.equal(f.d.querySelector('.flow-station,.flow-destination'),null);
  assert.deepEqual([...track.children].map(n=>n.dataset.reservoir),['0','1','2','3']);
- assert.deepEqual([...f.d.querySelector('.dt-pump-deck').children].map(n=>n.dataset.pump),['1','2','3']);
+ assert.deepEqual([...f.d.querySelector('.dt-pump-deck').children].map(n=>n.dataset.pump||n.id),['1','2','3','pump-diagnosis']);
  assert.equal(f.d.querySelectorAll('.dt-scene').length,3);assert.equal(f.d.querySelectorAll('.scene-landscape,.farm-art').length,0);
  assert.equal(f.d.querySelectorAll('.pump-actions button').length,6);
  assert.equal(f.d.querySelector('#pump-card-3 .legacy-manual'),f.legacy);
@@ -104,4 +104,39 @@ test('DEMO-1: controles MASTER, estados recebidos, fluxo e água vinculados à t
  const f=await fixture(t);f.events.estado_sistema({...f.state,demo:{state:'idle',message:'Pronto'}});const controls=[...f.d.querySelectorAll('.simulation-demo-actions button')];assert.equal(controls.length,5);assert.equal(controls[0].disabled,false);controls[0].click();assert.equal(f.calls.at(-1).url,'/api/simulacao');assert.deepEqual(JSON.parse(f.calls.at(-1).options.body),{demo:'start'});f.answer({ok:true,json:async()=>({demo:{message:'Preparado'}})});await wait();
  f.events.estado_sistema({...f.state,pumps:[false,false,true],demo:{state:'running',message:'Irrigando'}});for(const svg of f.d.querySelectorAll('.dt-scene')){assert.deepEqual([...svg.querySelectorAll('.pipe-core path')].map(n=>n.dataset.state),['off','off','on']);assert.equal(svg.querySelector('.dt-irrigation').dataset.state,'on');}const rect=f.d.querySelector('#hydra-dt-tower-art-demo-clip rect');assert.ok(Number(rect.getAttribute('height'))>0);f.events.estado_sistema({...f.state,caixa:0,demo:{state:'paused',message:'Pausada'}});assert.equal(rect.getAttribute('height'),'0');assert.equal(f.d.querySelector('.dt-irrigation').dataset.state,'off');f.events.disconnect();assert.equal(f.d.querySelector('.dt-irrigation').dataset.state,'unknown');assert.match(f.d.querySelector('.simulation-demo strong').textContent,/SEM DADOS/);
  const client=await fixture(t,false);assert.equal(client.d.querySelector('.simulation-demo-actions'),null);assert.ok(client.d.querySelector('.simulation-demo strong'));
+});
+
+test('Diagnóstico: quarto módulo informativo, telemetria completa e zero legítimo',async t=>{
+ const f=await fixture(t),card=f.d.getElementById('pump-diagnosis');
+ assert.equal(card.parentElement.className,'dt-pump-deck with-diagnosis');assert.equal(card.previousElementSibling.dataset.pump,'3');
+ assert.equal(card.querySelector('button,input,a'),null);assert.equal(f.calls.length,1);
+ f.events.estado_sistema({...f.state,temperatura:0,umidade_ar:0});
+ assert.equal(card.dataset.state,'available');assert.match(card.textContent,/Sem alertas reportados/);assert.match(card.textContent,/0\/3 ligadas/);assert.match(card.textContent,/não comprova vazão/);
+ assert.equal(f.d.querySelectorAll('.pump-actions button').length,6);assert.ok(f.d.getElementById('controller-alerts'));
+});
+
+test('Diagnóstico: desconexão, dados ausentes e inválidos nunca confirmam normalidade',async t=>{
+ const f=await fixture(t),card=f.d.getElementById('pump-diagnosis'),complete={...f.state,temperatura:25,umidade_ar:60};
+ for(const change of [{solo:null},{solo:NaN},{solo:'0'},{caixa:101},{temperatura:undefined},{umidade_ar:-1},{boias:[true]},{pumps:[false,null,false]},{alertas:null},{alertas:512},{modo:null}]){
+  f.events.estado_sistema({...complete,...change});assert.equal(card.dataset.state,'unknown');assert.match(card.textContent,/Estado não confirmado/);
+ }
+ f.events.estado_sistema({...complete,connected:false});assert.equal(card.dataset.state,'unknown');assert.match(card.textContent,/Sem dados recentes/);assert.ok(!card.textContent.includes('0/3 ligadas'));
+ f.events.disconnect();assert.equal(card.dataset.state,'unknown');assert.match(card.textContent,/Aguardando telemetria/);
+});
+
+test('Diagnóstico: alertas globais, contradições e ausência de inferências por percentuais',async t=>{
+ const f=await fixture(t),card=f.d.getElementById('pump-diagnosis'),complete={...f.state,temperatura:25,umidade_ar:60};
+ for(const [mask,label]of [[1,'Rio sem água'],[2,'Poço abaixo'],[4,'Caixa abaixo'],[8,'Falha de sensor'],[16,'Comando bloqueado'],[32,'Heartbeat perdido'],[64,'Limite de ciclo'],[128,'Comando em fila'],[256,'Retenção de partida'],[511,'Comando bloqueado']]){
+  f.events.estado_sistema({...complete,alertas:mask});assert.notEqual(card.dataset.state,'available');assert.match(card.textContent,new RegExp(label));assert.match(card.textContent,/globais/);
+ }
+ f.events.estado_sistema({...complete,boias:[true,false,true,true,false]});assert.equal(card.dataset.state,'critical');assert.match(card.textContent,/Boias contraditórias/);
+ f.events.estado_sistema({...complete,solo:100,caixa:0});assert.equal(card.dataset.state,'available');assert.ok(!card.textContent.includes('Solo acima'));assert.ok(!card.textContent.includes('Caixa abaixo'));
+ assert.equal(f.calls.length,1);
+});
+
+test('Diagnóstico: mesma informação para CLIENTE sem ganhar comandos, sem HTML externo',async t=>{
+ const f=await fixture(t,false),card=f.d.getElementById('pump-diagnosis');
+ f.events.estado_sistema({...f.state,temperatura:25,umidade_ar:60,modo:'<img src=x onerror=alert(1)>',alertas:'<svg>'});
+ assert.equal(card.querySelector('img,svg,script'),null);assert.equal(card.dataset.state,'unknown');
+ assert.ok([...f.d.querySelectorAll('.pump-actions button,.mode-switch button')].every(b=>b.disabled));assert.equal(f.calls.length,1);
 });

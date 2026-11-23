@@ -52,6 +52,38 @@ document.addEventListener('DOMContentLoaded',async()=>{
   const legacyStatus=document.getElementById('texto-bomba');if(legacyStatus?.parentElement)legacyStatus.parentElement.classList.add('sr-only');
  }
  const digitalTwin=window.HydraDigitalTwin.mount(circuit,{track,tanks,links});
+ const deck=circuit.querySelector('.dt-pump-deck');deck.classList.add('with-diagnosis');
+ const diagnosis=node('aside',undefined,deck,'pump-diagnosis');diagnosis.id='pump-diagnosis';diagnosis.setAttribute('aria-labelledby','pump-diagnosis-title');
+ node('span','LEITURA OPERACIONAL',diagnosis,'diagnosis-eyebrow');node('h3','Diagnóstico do Sistema',diagnosis).id='pump-diagnosis-title';
+ const diagnosisStatus=node('strong','Estado não confirmado',diagnosis,'diagnosis-status');diagnosisStatus.setAttribute('role','status');
+ const diagnosisMessage=node('p','Aguardando telemetria válida do controlador.',diagnosis,'diagnosis-message');
+ const facts=node('dl',undefined,diagnosis,'diagnosis-facts'),diagnosisFacts={};
+ for(const [key,label]of [['connection','Controlador'],['pumps','Saídas das bombas'],['sensors','Sensores'],['mode','Modo']]){const row=node('div',undefined,facts);node('dt',label,row);diagnosisFacts[key]=node('dd','Sem dados',row);}
+ const diagnosisGuide=node('p','Nenhum comando é enviado por este diagnóstico.',diagnosis,'diagnosis-guide');
+ function renderDiagnosis(state){
+  const connected=state.connected===true,percent=v=>typeof v==='number'&&Number.isFinite(v)&&v>=0&&v<=100;
+  const floats=Array.isArray(state.boias)&&state.boias.length===5&&state.boias.every(v=>typeof v==='boolean');
+  const sensors=percent(state.solo)&&percent(state.caixa)&&percent(state.umidade_ar)&&typeof state.temperatura==='number'&&Number.isFinite(state.temperatura)&&state.temperatura>=0&&state.temperatura<=60&&floats;
+  const pumps=Array.isArray(state.pumps)&&state.pumps.length===3&&state.pumps.every(v=>typeof v==='boolean');
+  const modeKnown=['AUTO','MANUAL'].includes(state.modo),mask=Number.isInteger(state.alertas)&&state.alertas>=0&&state.alertas<=511?state.alertas:null;
+  const contradiction=connected&&[[1,2],[3,4]].some(([low,high])=>state.boias?.[low]===false&&state.boias?.[high]===true);
+  diagnosisFacts.connection.textContent=connected?(state.simulate?'SIMULAÇÃO conectada':'Conectado'):'Sem dados recentes';
+  diagnosisFacts.pumps.textContent=connected&&pumps?state.pumps.filter(Boolean).length+'/3 ligadas · confirmadas':'Estado não confirmado';
+  diagnosisFacts.sensors.textContent=connected?(contradiction?'Boias contraditórias':sensors?'Leituras disponíveis':'Leitura ausente ou inválida'):'Sem dados';
+  diagnosisFacts.mode.textContent=connected&&modeKnown?state.modo:'Sem dados';
+  let tone='unknown',title='Estado não confirmado',message='Aguardando telemetria válida do controlador.',guide='Confira a conexão. Não é possível confirmar o estado das bombas.';
+  if(connected){
+   guide='Consulte os avisos e o retorno de cada comando. Saída ligada não comprova vazão.';
+   if(contradiction){tone='critical';title='Boias contraditórias';message='Foi recebida boia máxima ativa com mínima inativa. A causa física não foi confirmada.';}
+   else if(mask!==null&&mask!==0){tone=mask&120?'critical':'warning';title=mask&8?'Falha de sensor reportada':mask&16?'Comando bloqueado':mask&96?'Proteção reportada':'Atenção operacional';message=alertNames.filter(([bit])=>mask&bit).map(([,text])=>text).join(' • ')+'. Alertas globais do controlador; veja a faixa de segurança.';}
+   else if(!sensors||!pumps||!modeKnown||mask===null){message='Há informações ausentes ou inválidas. A condição geral não pode ser confirmada.';}
+   else{tone='available';title='Sem alertas reportados';message='Telemetria disponível e máscara de alertas zerada. Isso não comprova vazão nem valida o funcionamento físico.';}
+  }
+  diagnosis.dataset.state=tone;
+  if(diagnosisStatus.textContent!==title)diagnosisStatus.textContent=title;
+  diagnosisMessage.textContent=message;diagnosisGuide.textContent=guide;
+ }
+ renderDiagnosis(current);
  let demoStatus,demoBadge,demoBusy=false;const demoButtons=[];
  if(session.simulate){
   const demoPanel=node('section',undefined,undefined,'simulation-demo');demoPanel.setAttribute('aria-label','Demonstração de irrigação');circuit.insertBefore(demoPanel,circuit.querySelector('.dt-scene-wrap'));
@@ -76,6 +108,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
   buttons.forEach(button=>button.disabled=!master||!valid||pendingButtons.has(button));
   if(demoStatus){const demo=state.demo;demoBadge.textContent=valid?'SIMULAÇÃO ATIVA':'SIMULAÇÃO • SEM DADOS';demoStatus.textContent=demo?.message||'Demonstração indisponível neste servidor. Reinicialização exige autorização se houver dados em memória.';demoButtons.forEach(({action,button})=>{button.disabled=demoBusy||!valid||!demo||(action==='pause'&&demo.state!=='running')||(action==='resume'&&demo.state!=='paused')||(action==='stop'&&demo.state==='idle')||(action==='start'&&['running','paused'].includes(demo.state));});}
   digitalTwin.sync(state);
+  renderDiagnosis(state);
  }
  socket.on('estado_sistema',render);socket.on('disconnect',()=>render({connected:false,pumps:[null,null,null]}));
  const response=await window.sdaRequest('/api/estado');if(response.ok)render(await response.json());
