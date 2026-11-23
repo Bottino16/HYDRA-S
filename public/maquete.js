@@ -55,6 +55,16 @@ document.addEventListener('DOMContentLoaded',async()=>{
  const deck=circuit.querySelector('.dt-pump-deck');deck.classList.add('with-diagnosis');
  const technicalIcon=(parent,path)=>{const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');svg.classList.add('operation-icon');const shape=document.createElementNS(svg.namespaceURI,'path');shape.setAttribute('d',path);svg.append(shape);parent.prepend(svg);};
  pumpCards.forEach(({card},i)=>technicalIcon(card,['M3 16h4V8h10v8h4M7 12h10M12 8V3m-3 3 3-3 3 3M9 20h6','M3 8h15m-3-3 3 3-3 3M21 16H6m3-3-3 3 3 3','M12 3v10M8 9l4 4 4-4M4 17h16M6 21l2-4m4 4v-4m6 4-2-4'][i]));
+ pumpCards.forEach(({card,feedback})=>{
+  const header=node('header',undefined,undefined,'operation-header'),identity=node('div',undefined,header,'operation-identity');
+  header.prepend(card.querySelector('.operation-icon'));
+  for(const selector of ['.circuit-module-id','.circuit-function','.circuit-pump-route'])identity.append(card.querySelector(selector));
+  const state=node('div',undefined,undefined,'operation-state');
+  for(const selector of ['.circuit-confirmed-state','.circuit-pending','.circuit-command-error'])state.append(card.querySelector(selector));
+  const controls=node('div',undefined,undefined,'operation-controls');controls.append(card.querySelector('label'),card.querySelector('.pump-actions'));
+  const footer=node('div',undefined,undefined,'operation-footer');footer.append(feedback);const advanced=card.querySelector('.legacy-manual');if(advanced)footer.append(advanced);
+  card.append(header,state,controls,footer);
+ });
  const diagnosis=node('aside',undefined,deck,'pump-diagnosis');diagnosis.id='pump-diagnosis';diagnosis.setAttribute('aria-labelledby','pump-diagnosis-title');
  technicalIcon(diagnosis,'M3 12h4l3-7 4 14 3-7h4');
  node('span','LEITURA OPERACIONAL',diagnosis,'diagnosis-eyebrow');node('h3','Diagnóstico do Sistema',diagnosis).id='pump-diagnosis-title';
@@ -64,6 +74,8 @@ document.addEventListener('DOMContentLoaded',async()=>{
  const facts=node('dl',undefined,diagnosisDetails,'diagnosis-facts'),diagnosisFacts={};
  for(const [key,label]of [['connection','Controlador'],['pumps','Saídas das bombas'],['sensors','Sensores'],['mode','Modo']]){const row=node('div',undefined,facts);node('dt',label,row);diagnosisFacts[key]=node('dd','Sem dados',row);}
  const diagnosisGuide=node('p','Nenhum comando é enviado por este diagnóstico.',diagnosisDetails,'diagnosis-guide');
+ const diagnosisHeader=node('header',undefined,undefined,'operation-header'),diagnosisIdentity=node('div',undefined,diagnosisHeader,'operation-identity');diagnosisHeader.prepend(diagnosis.querySelector('.operation-icon'));diagnosisIdentity.append(diagnosis.querySelector('.diagnosis-eyebrow'),diagnosis.querySelector('h3'));diagnosis.prepend(diagnosisHeader);
+ const diagnosisSummary=node('dl',undefined,undefined,'diagnosis-facts diagnosis-summary');for(const key of ['connection','pumps'])diagnosisSummary.append(diagnosisFacts[key].parentElement);diagnosis.insertBefore(diagnosisSummary,diagnosisDetails);diagnosisDetails.querySelector('summary').textContent='Sensores e orientações';
  function renderDiagnosis(state){
   const connected=state.connected===true,percent=v=>typeof v==='number'&&Number.isFinite(v)&&v>=0&&v<=100;
   const floats=Array.isArray(state.boias)&&state.boias.length===5&&state.boias.every(v=>typeof v==='boolean');

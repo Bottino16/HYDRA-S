@@ -150,3 +150,45 @@ test('Central V2: ícones técnicos, detalhes nativos e alerta sempre fora da á
  details.querySelector('summary').click();assert.equal(details.open,true);f.events.estado_sistema({...f.state,temperatura:25,umidade_ar:60});assert.equal(details.open,true);
  assert.equal(f.calls.length,1);assert.equal(f.d.querySelectorAll('.pump-start,.pump-stop').length,6);assert.equal(f.d.querySelectorAll('.legacy-manual').length,1);
 });
+
+test('Acabamento: ícones isolados da grade legada e controles únicos em grupos próprios',async t=>{
+ const f=await fixture(t);
+ for(const card of f.d.querySelectorAll('.pump-card')){
+  assert.equal(card.querySelector(':scope > svg'),null,'SVG direto recebe posicionamento antigo da maquete');
+  assert.equal(card.querySelectorAll('.operation-header > svg').length,1);
+  const identity=card.querySelector('.operation-identity');assert.ok(identity.querySelector('.circuit-module-id'));assert.ok(identity.querySelector('.circuit-function'));assert.ok(identity.querySelector('.circuit-pump-route'));
+  assert.ok(card.querySelector('.operation-state .circuit-confirmed-state'));assert.ok(card.querySelector('.operation-state .circuit-pending'));
+  assert.equal(card.querySelectorAll('.operation-controls input').length,1);assert.equal(card.querySelectorAll('.operation-controls button').length,2);
+  assert.ok(card.querySelector('.operation-footer .pump-feedback'));
+ }
+ const diagnosis=f.d.getElementById('pump-diagnosis');assert.equal(diagnosis.querySelectorAll('.operation-header').length,1);
+ assert.equal(diagnosis.querySelectorAll('.diagnosis-summary > div').length,2);assert.equal(diagnosis.querySelectorAll('details .diagnosis-facts > div').length,2);
+ assert.ok(diagnosis.querySelector('.diagnosis-summary').textContent.includes('Controlador'));assert.ok(diagnosis.querySelector('.diagnosis-summary').textContent.includes('Saídas'));
+ assert.equal(f.calls.length,1);
+});
+
+test('Acabamento: avançado mantém estado e valor; feedback de comando fica no mesmo nó',async t=>{
+ const f=await fixture(t),card=f.d.getElementById('pump-card-3'),feedback=card.querySelector('.pump-feedback'),advanced=card.querySelector('.legacy-manual');
+ advanced.querySelector('summary').click();assert.equal(advanced.open,true);advanced.querySelector('#tempo-manual').value='0.05';
+ f.events.estado_sistema({...f.state,alertas:16});assert.equal(advanced.open,true);assert.equal(advanced.querySelector('#tempo-manual').value,'0.05');
+ card.querySelector('.pump-start').click();assert.equal(card.querySelector('.pump-feedback'),feedback);assert.equal(feedback.dataset.state,'pending');assert.equal(card.getAttribute('aria-busy'),'true');
+ assert.equal(card.querySelector('.circuit-confirmed-state').textContent,'Desligada · confirmada');
+ f.answer({ok:false,json:async()=>({mensagem:'Comando bloqueado pelo controlador'})});await wait();assert.equal(feedback.dataset.state,'error');assert.equal(feedback.textContent,'Comando bloqueado pelo controlador');
+ assert.equal(f.calls.filter(c=>c.url==='/api/bombas/3').length,1);assert.equal(advanced.open,true);
+});
+
+test('Acabamento: cascata real mantém ícone de 40px e grupos em fluxo, sem grid legado',async t=>{
+ const f=await fixture(t),html=fs.readFileSync('public/arthur.html','utf8');
+ const parsed=new f.w.DOMParser().parseFromString(html,'text/html');
+ for(const link of parsed.querySelectorAll('link[rel=stylesheet]')){
+  const href=link.getAttribute('href');if(!href.startsWith('/')||!href.endsWith('.css'))continue;
+  const style=f.d.createElement('style');style.textContent=fs.readFileSync('public'+href,'utf8');f.d.head.append(style);
+ }
+ for(const card of f.d.querySelectorAll('.pump-card')){
+  assert.equal(f.w.getComputedStyle(card).display,'flex');const header=card.querySelector('.operation-header'),icon=header.querySelector('svg');
+  assert.equal(f.w.getComputedStyle(header).display,'flex');assert.equal(f.w.getComputedStyle(icon).width,'40px');assert.equal(f.w.getComputedStyle(icon).height,'40px');assert.equal(f.w.getComputedStyle(icon).position,'static');
+  assert.equal(f.w.getComputedStyle(card.querySelector('.circuit-module-id')).position,'static');
+  assert.equal(f.w.getComputedStyle(card.querySelector('.operation-controls>label')).display,'flex');
+ }
+ assert.equal(f.w.getComputedStyle(f.d.querySelector('#pump-diagnosis')).display,'flex');
+});
