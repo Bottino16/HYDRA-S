@@ -720,7 +720,7 @@ O gráfico aparecerá quando houver dados.</p>
         select.innerHTML = ""; 
         meusPerfis.forEach(p => {
             let opcao = document.createElement("option");
-            opcao.value = p.id; opcao.textContent = `${p.nome} (Limite ${p.limite}%)`;
+            opcao.value = p.id; opcao.textContent = `${window.sdaSettings?.profileLabel(p.nome) ?? p.nome} (Limite ${p.limite}%)`;
             if(p.id === perfilAtivoId) opcao.selected = true;
             select.appendChild(opcao);
         });

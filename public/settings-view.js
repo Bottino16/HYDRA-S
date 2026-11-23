@@ -1,16 +1,33 @@
 // Apresentação somente: nenhum acesso à API ou comando operacional.
 (()=>{
  if(window.sdaSettings)return;
+ const profileLabel=name=>String(name).replace(/^[\p{Extended_Pictographic}\uFE0F\u200D\s]+/u,'').trim();
+ const artPaths={
+  cactus:['M38 83h44l-7 23H45Z','M54 83V37c0-16 15-16 15 0v46M54 62H41c-8 0-10-5-10-12V39m38 18h12c7 0 9-5 9-11V31','M61 27v54M47 93h26'],
+  grass:['M22 96h78l-8 10H30Z','M60 96C57 71 37 56 25 54c18 1 29 14 35 42Zm0 0c-1-33 6-51 21-64-7 21-13 44-21 64Zm0 0c14-27 28-35 41-35-17 12-25 23-41 35Zm-14 0C37 79 30 76 17 75M76 96c7-17 15-22 23-23','M60 96V61'],
+  vegetable:['M31 93h58l-8 13H39Z','M59 92C28 95 16 72 24 59c-1-17 15-26 27-18 6-19 26-17 31-3 20-3 27 15 18 28 6 17-16 33-41 26Z','M60 91C39 78 33 67 38 57c15-5 23 10 22 34Zm0 0c23-14 29-29 19-40-15 3-20 18-19 40ZM51 41c-3 9-2 18 3 25'],
+  tropical:['M37 91h47l-7 15H44Z','M59 91c7-27 6-45 1-63M60 39C39 13 23 23 23 37c13-5 25-4 37 2Zm0 0c21-22 39-18 41-4-15-4-27-2-41 4Zm2 11c-27-12-42-5-43 10 14-7 28-9 43-10Zm0 0c19-13 38-6 41 9-16-6-28-8-41-9Z','M59 91h13'],
+  leaf:['M32 92h56l-8 14H40Z','M60 92V57c-21 4-33-8-33-26 22 0 34 9 33 26 0-24 15-35 35-35 0 22-11 36-35 35Z','M39 43l21 14 23-23']
+ };
+ function illustration(name){
+  const label=profileLabel(name).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(),kind=/cacto/.test(label)?'cactus':/gramado/.test(label)?'grass':/hortalica/.test(label)?'vegetable':/tropical/.test(label)?'tropical':'leaf';
+  const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 120 120');svg.setAttribute('aria-hidden','true');svg.classList.add('cultivation-art');svg.dataset.crop=kind;
+  const base=document.createElementNS(ns,'ellipse');base.setAttribute('cx','60');base.setAttribute('cy','106');base.setAttribute('rx','45');base.setAttribute('ry','7');base.setAttribute('class','crop-shadow');svg.append(base);
+  artPaths[kind].forEach((d,i)=>{const path=document.createElementNS(ns,'path');path.setAttribute('d',d);path.setAttribute('class',['crop-pot','crop-plant','crop-vein'][i]);svg.append(path);});return svg;
+ }
  function feedback(id,text,state='info'){const el=document.getElementById(id);if(el){el.textContent=text;el.dataset.state=state;}}
  function profiles(items,selected){
   const root=document.getElementById('settings-profile-cards');if(!root)return;root.replaceChildren();
   for(const profile of items){const card=document.createElement('article');card.className='settings-profile';const active=String(profile.id)===String(selected);card.classList.toggle('is-selected',active);
-   for(const [tag,text] of [['span',active?'Selecionado':'Disponível'],['h4',profile.nome],['p','Limite de umidade: '+profile.limite+'%']]){const el=document.createElement(tag);el.textContent=text;card.append(el);}root.append(card);
+   const choice=document.createElement('button');choice.type='button';choice.className='profile-choice';choice.setAttribute('aria-pressed',String(active));choice.setAttribute('aria-label','Selecionar perfil '+profileLabel(profile.nome));choice.disabled=!!document.getElementById('seletorPlanta')?.disabled;choice.append(illustration(profile.nome));
+   const copy=document.createElement('div');copy.className='profile-copy';
+   for(const [tag,text] of [['span',active?'✓ Selecionado':'Selecionar cultivo'],['h4',profileLabel(profile.nome)],['p','Limite de umidade: '+profile.limite+'%']]){const el=document.createElement(tag);el.textContent=text;copy.append(el);}choice.append(copy);
+   choice.addEventListener('click',()=>{const select=document.getElementById('seletorPlanta');if(!select||select.disabled||select.value===String(profile.id))return;select.value=String(profile.id);window.atualizarLimiteIdeal();});card.append(choice);root.append(card);
   }
-  const current=items.find(p=>String(p.id)===String(selected));const context=document.getElementById('settings-schedule-profile');if(context)context.textContent=current?'Perfil: '+current.nome:'Nenhum perfil selecionado';
+  const current=items.find(p=>String(p.id)===String(selected));const context=document.getElementById('settings-schedule-profile');if(context)context.textContent=current?'Rotina de '+profileLabel(current.nome):'Nenhum perfil selecionado';
  }
  function days(values){const el=document.getElementById('settings-days');if(el)el.textContent=values.length?'Dias selecionados: '+values.join(', '):'Nenhum dia selecionado.';}
- window.sdaSettings={profiles,days,feedback};
+ window.sdaSettings={profiles,days,feedback,profileLabel};
  document.addEventListener('DOMContentLoaded',()=>{
   // Aviso local, sem salvar automaticamente nem recriar os campos na navegação.
   document.querySelector('.settings-schedule')?.addEventListener('input',()=>feedback('schedule-feedback','Alterações no formulário ainda não enviadas.','warning'));
