@@ -1,0 +1,9 @@
+/* Only profiles, their schedule and their existing dialogs. */
+#settings-section :is(.settings-profiles,.settings-schedule){border-radius:18px;padding:26px;background:linear-gradient(150deg,var(--accent-glow),transparent 40%),var(--bg-card);border-top:2px solid var(--border-hover)}
+#settings-section :is(.settings-profiles,.settings-schedule) .settings-card-heading{gap:14px;margin-bottom:24px}
+#settings-section :is(.settings-profiles,.settings-schedule) .settings-card-heading svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
+#settings-section :is(.settings-profiles,.settings-schedule) .settings-card-heading p{font-size:13px;line-height:1.6}
+#settings-section :is(.settings-profiles,.settings-schedule) .hydra-eyebrow{font-size:10px;letter-spacing:.13em}
+#settings-section :is(.settings-profiles,.settings-schedule) .settings-note{font-size:12px;line-height:1.7}
+#settings-section :is(.settings-profiles,.settings-schedule) .settings-actions{gap:8px}
+#settings-section :is(.settings-profiles,.settings-schedule) .settings-actions .btn{font-size:13px;border-radius:10px;min-height:48px}

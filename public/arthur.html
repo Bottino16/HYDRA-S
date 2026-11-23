@@ -324,6 +324,7 @@
 <link rel="stylesheet" href="/history.css">
 <link rel="stylesheet" href="/history-premium-v2.css">
 <link rel="stylesheet" href="/settings.css">
+<link rel="stylesheet" href="/cultivation-premium.css">
 <link rel="stylesheet" href="/assistant.css">
 <link rel="stylesheet" href="/ui-polish.css">
 <link rel="stylesheet" href="/overview-v2.css">
@@ -492,7 +493,7 @@ O gráfico aparecerá quando houver dados.</p>
         </details>
 
         <section class="settings-card settings-profiles recurso-premium" data-section-target="settings" aria-labelledby="profiles-heading">
-            <header class="settings-card-heading"><span class="settings-icon" aria-hidden="true">♧</span><div><span class="hydra-eyebrow">01 · CULTIVO</span><h3 id="profiles-heading">Perfis de plantas</h3><p>Organize os limites de umidade para cada cultivo.</p></div></header>
+            <header class="settings-card-heading"><span class="settings-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 21V10m0 5C5 15 3 11 3 6c6 0 9 3 9 9Zm0-4c0-6 4-9 9-9 0 6-3 9-9 9ZM6 21h12"/></svg></span><div><span class="hydra-eyebrow">01 / ESCOLHA O CULTIVO</span><h3 id="profiles-heading">Perfis de plantas</h3><p>Um cuidado para cada cultivo.</p></div></header>
             <label class="settings-field" for="seletorPlanta">Perfil selecionado<select id="seletorPlanta" onchange="atualizarLimiteIdeal()"></select></label>
             <p class="settings-note">A seleção é salva imediatamente e carrega o agendamento do perfil.</p>
             <div id="settings-profile-cards" class="settings-profile-list" aria-label="Perfis disponíveis"></div>
@@ -500,7 +501,7 @@ O gráfico aparecerá quando houver dados.</p>
             <p id="profiles-feedback" class="settings-feedback" role="status"></p>
         </section>
         <section class="settings-card settings-schedule" data-section-target="settings" aria-labelledby="schedule-heading">
-            <header class="settings-card-heading"><span class="settings-icon" aria-hidden="true">◷</span><div><span class="hydra-eyebrow">02 · ROTINA</span><h3 id="schedule-heading">Agendamento de irrigação</h3><p>Uma rotina vinculada ao perfil selecionado.</p></div></header>
+            <header class="settings-card-heading"><span class="settings-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 2v4m8-4v4M3 9h18M4 4h16v17H4Zm8 8v4l3 1"/></svg></span><div><span class="hydra-eyebrow">02 / DEFINA A ROTINA</span><h3 id="schedule-heading">Agendamento de irrigação</h3><p>O tempo certo para o perfil escolhido.</p></div></header>
             <p id="settings-schedule-profile" class="settings-context"></p>
             <div class="settings-fields"><label class="settings-field" for="input-hora">Horário<input type="time" id="input-hora"></label><label class="settings-field" for="input-duracao">Duração (min)<input type="number" id="input-duracao" placeholder="Duração (min)"></label></div>
             <label class="settings-field" for="input-ativo">Automação<select id="input-ativo"><option value="on">Ativada</option><option value="off">Desativada</option></select></label>
@@ -543,8 +544,8 @@ O gráfico aparecerá quando houver dados.</p>
 <div id="modal-perfil" class="modal settings-modal" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-perfil">
     <div class="modal-content">
         <h3 id="titulo-modal-perfil" style="margin-top: 0; font-size: 20px; display: flex; align-items: center; gap: 10px;"><i class="ph ph-plant" style="color: var(--success);"></i> Novo Perfil</h3>
-        <label for="nome-perfil" style="font-size: 13px; font-weight: 600; color: var(--text-secondary); margin-bottom: 8px; display: block;">ÍCONE E NOME DO PERFIL</label>
-        <input type="text" id="nome-perfil" placeholder="Ex: 🌺 Modo Orquídeas">
+        <label for="nome-perfil" style="font-size: 13px; font-weight: 600; color: var(--text-secondary); margin-bottom: 8px; display: block;">NOME DO PERFIL</label>
+        <input type="text" id="nome-perfil" placeholder="Ex: Orquídeas">
         <label for="limite-perfil" style="font-size: 13px; font-weight: 600; color: var(--text-secondary); margin-bottom: 8px; display: block; margin-top: 16px;">LIMITE IDEAL DE UMIDADE (%)</label>
         <input type="number" id="limite-perfil" placeholder="Ex: 20">
         <input type="hidden" id="id-perfil-editando" value="">
