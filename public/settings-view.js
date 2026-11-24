@@ -48,6 +48,25 @@
  function calendar(){const root=document.getElementById('calendario-dias-mes'),count=root?.querySelectorAll('[aria-pressed=true]').length??0;const el=document.getElementById('calendar-selection');if(el)el.textContent=count+' dia(s) marcado(s) · seleção ainda não gravada';}
  window.sdaSettings={profiles,days,feedback,profileLabel,scheduleConfirmed,scheduleSaving,scheduleFinished,calendar};
  document.addEventListener('DOMContentLoaded',()=>{
+  // Independent desktop columns; narrow layouts keep the actual DOM in reading order.
+  const settingsGrid=document.querySelector('#settings-section .settings-grid');
+  if(settingsGrid){
+   const media=window.matchMedia?.('(min-width:1100px)');
+   const columns=['Cultivo e consumo','Rotina e simulação'].map(label=>{const column=document.createElement('div');column.className='settings-column';column.setAttribute('role','group');column.setAttribute('aria-label',label);return column;});
+   const place=(parent,nodes)=>{let before=null;for(const node of nodes.filter(Boolean).reverse()){if(node.parentNode!==parent||node.nextSibling!==before){if(typeof parent.moveBefore==='function'&&node.isConnected&&parent.isConnected)parent.moveBefore(node,before);else parent.insertBefore(node,before);}before=node;}};
+   const arrange=()=>{
+    observer.disconnect();
+    const active=settingsGrid.contains(document.activeElement)?document.activeElement:null;
+    let selection;try{if(active?.selectionStart!==null&&active?.selectionStart!==undefined)selection=[active.selectionStart,active.selectionEnd,active.selectionDirection];}catch{}
+    const cards=['settings-profiles','settings-schedule','settings-flow','settings-simulation'].map(name=>settingsGrid.querySelector('.'+name));
+    if(media?.matches){columns.forEach(column=>{if(column.parentNode!==settingsGrid)settingsGrid.append(column);});place(columns[0],[cards[0],cards[2]]);place(columns[1],[cards[1],cards[3]]);place(settingsGrid,columns);settingsGrid.dataset.settingsLayout='columns';}
+    else{place(settingsGrid,cards);columns.forEach(column=>column.remove());settingsGrid.dataset.settingsLayout='stack';}
+    if(active?.isConnected&&document.activeElement!==active){active.focus({preventScroll:true});if(selection)try{active.setSelectionRange(...selection);}catch{}}
+    observer.observe(settingsGrid,{childList:true});
+   };
+   // Vazões/simulação are mounted asynchronously by monitoring.js.
+   const observer=new MutationObserver(arrange);arrange();media?.addEventListener('change',arrange);
+  }
   // Aviso local, sem salvar automaticamente nem recriar os campos na navegação.
   document.querySelector('.settings-schedule')?.addEventListener('input',()=>feedback('schedule-feedback','Alterações no formulário ainda não enviadas.','warning'));
   document.querySelector('.settings-schedule')?.addEventListener('change',renderSchedule);
