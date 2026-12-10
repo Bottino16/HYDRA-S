@@ -58,8 +58,8 @@
     observer.disconnect();
     const active=settingsGrid.contains(document.activeElement)?document.activeElement:null;
     let selection;try{if(active?.selectionStart!==null&&active?.selectionStart!==undefined)selection=[active.selectionStart,active.selectionEnd,active.selectionDirection];}catch{}
-    const cards=['settings-profiles','settings-schedule','settings-flow','settings-simulation'].map(name=>settingsGrid.querySelector('.'+name));
-    if(media?.matches){columns.forEach(column=>{if(column.parentNode!==settingsGrid)settingsGrid.append(column);});place(columns[0],[cards[0],cards[2]]);place(columns[1],[cards[1],cards[3]]);place(settingsGrid,columns);settingsGrid.dataset.settingsLayout='columns';}
+    const cards=['settings-profiles','settings-schedule','settings-flow','settings-simulation','settings-reservoirs'].map(name=>settingsGrid.querySelector('.'+name));
+    if(media?.matches){columns.forEach(column=>{if(column.parentNode!==settingsGrid)settingsGrid.append(column);});place(columns[0],[cards[0],cards[2]]);place(columns[1],[cards[1],cards[3]]);place(settingsGrid,[...columns,cards[4]]);settingsGrid.dataset.settingsLayout='columns';}
     else{place(settingsGrid,cards);columns.forEach(column=>column.remove());settingsGrid.dataset.settingsLayout='stack';}
     if(active?.isConnected&&document.activeElement!==active){active.focus({preventScroll:true});if(selection)try{active.setSelectionRange(...selection);}catch{}}
     observer.observe(settingsGrid,{childList:true});

@@ -27,7 +27,7 @@ test('NACK bloqueia comando, timeout não liga e reset cancela pendências',asyn
  let sent;const link=new DeviceLink(line=>{sent=decode(line,{command:true});},{ackMs:30});link.receive(encode(1,state()));
  const rejected=assert.rejects(link.command({cmd:'pump',id:3,on:true}),error=>error.status===409);link.receive(encode(2,ack(sent.seq,[false,false,false],false,2)));await rejected;
  const timeout=assert.rejects(link.command({cmd:'pump',id:3,on:true}),error=>error.status===504);
- await new Promise(resolve=>setTimeout(resolve,50));await timeout;assert.equal(link.snapshot().pumps[2],false);
+ await new Promise(resolve=>setTimeout(resolve,50));await timeout;assert.equal(link.snapshot().pumps[2],null);
  const reboot=assert.rejects(link.command({cmd:'pump',id:3,on:true}),error=>error.status===503);link.receive(encode(0,{type:'boot'}));await reboot;assert.deepEqual(link.snapshot().pumps,[null,null,null]);link.close();
 });
 test('telemetria vencida vira estado desconhecido',()=>{
@@ -40,13 +40,13 @@ test('simulação: três bombas, cinco boias, fila e limite da fonte',()=>{
  assert.equal(command({cmd:'pump',id:1,on:true}).ok,true);assert.equal(board.control.pumps[0],true);
  const queued=command({cmd:'pump',id:2,on:true});assert.equal(queued.ok,true);assert.equal(queued.pumps[1],false);
  command({cmd:'pump',id:1,on:false});now++;board.tick();assert.equal(board.control.pumps.filter(Boolean).length,0);
- now+=limits.gap;board.tick();assert.equal(board.control.pumps[1],true);assert.equal(board.control.pumps.filter(Boolean).length,1);board.close();
+ now+=limits.gap;board.tick();assert.equal(board.control.pumps[1],false);assert.equal(command({cmd:'pump',id:2,on:true}).ok,true);assert.equal(board.control.pumps.filter(Boolean).length,1);board.close();
 });
-test('simulação: heartbeat perdido volta AUTO; falha DHT é null e bloqueia',()=>{
+test('simulação: heartbeat perdido conserva MANUAL; falha DHT é null e bloqueia',()=>{
  let now=0;const frames=[];const board=new SimulatedBoard(line=>frames.push(decode(line)),{clock:()=>now,automatic:false});let seq=0;const command=data=>board.write(encode(++seq,data));
  now=limits.boot;board.tick();command({cmd:'setMode',mode:'MANUAL'});command({cmd:'pump',id:1,on:true});assert.equal(board.control.pumps[0],true);
  board.faults.dht=true;now++;board.tick();board.telemetry();assert.equal(board.control.pumps[0],false);assert.equal(frames.at(-1).data.temperatura,null);assert.equal(frames.at(-1).data.umidade_ar,null);
- board.faults.dht=false;board.soil=90;now+=limits.heartbeat;board.tick();assert.equal(board.control.mode,'AUTO');assert.equal(board.control.alerts&32,32);assert.deepEqual(board.control.pumps,[false,false,false]);board.close();
+ board.faults.dht=false;board.soil=90;now+=limits.heartbeat;board.tick();assert.equal(board.control.mode,'MANUAL');assert.equal(board.control.alerts&32,32);assert.deepEqual(board.control.pumps,[false,false,false]);board.close();
 });
 test('simulação bloqueia comando manual sem água e não o executa depois',()=>{
  let now=0;const frames=[];const board=new SimulatedBoard(line=>frames.push(decode(line)),{clock:()=>now,automatic:false});let seq=0;const command=data=>{board.write(encode(++seq,data));return frames.at(-1).data;};

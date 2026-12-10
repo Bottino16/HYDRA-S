@@ -3,7 +3,7 @@ const {encode,decode}=require('./protocol');
 class SimulatedBoard{
  constructor(receive,{clock=Date.now,automatic=true}={}){
   this.receive=receive;this.clock=clock;this.epoch=clock();this.control=new PumpControl();this.river=80;this.well=35;this.box=60;this.soil=42;this.rain=false;this.seq=0;this.lastCommand=null;this.lastTick=0;this.lastState=0;this.calibratingUntil=0;this.rawDry=limits.soilDry;this.rawWet=limits.soilWet;this.faults={};
-  this.send({type:'boot'});this.tick();this.telemetry();
+  this.send({type:'boot',manualSafe:true});this.tick();this.telemetry();
   if(automatic){this.timer=setInterval(()=>this.tick(),100);this.timer.unref();}
  }
  send(data){this.receive(encode(this.seq++>>>0,data));}

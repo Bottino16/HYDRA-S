@@ -10,7 +10,9 @@ Em AUTO, a bomba 1 inicia enchimento abaixo do mínimo do Poço e mantém a inte
 
 ## Modo manual e agendamento
 
-Em MANUAL, a bomba atende pedidos explícitos, sem ignorar proteções. O backend muda para MANUAL antes de acionar individualmente; trocar modo desliga saídas e limpa pedidos. Sem heartbeat por 10 segundos, o controlador cancela pedidos manuais e volta a AUTO com travas; isso não garante permanecer desligado se AUTO encontrar demanda segura. Agendamento é do backend, não uma memória de horários no Arduino.
+Em MANUAL, a bomba atende pedidos explícitos, sem ignorar proteções. O backend muda para MANUAL antes de acionar individualmente; trocar modo desliga saídas e limpa pedidos. O controlador atualizado inicia em MANUAL, sem restaurar acionamentos. Sem heartbeat por 10 segundos, cancela pedidos, desliga saídas e permanece em MANUAL. A retomada do AUTO exige ação explícita do MASTER; reconexão e reinício não autorizam retomada. Essa versão foi testada em computador, não validada nem gravada em hardware.
+
+Agendamento é do backend, não uma memória de horários no Arduino. Em MANUAL, a ocorrência é registrada como bloqueada e não é recuperada depois. No caminho v1, um agendamento autorizado em AUTO usa o comando manual existente e termina mantendo MANUAL, sem retorno automático. Parada manual cancela partidas pendentes; uma falha de segurança cancela a intenção manual afetada. Nenhuma recuperação religa por um pedido antigo.
 
 ## Limites implementados, não validados fisicamente
 

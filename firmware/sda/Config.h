@@ -1,7 +1,22 @@
 #pragma once
 #include <stdint.h>
+#ifdef HYDRA_PHYSICAL_PROFILE
+#include "PhysicalProfile.pending.h"
+#define HYDRA_DUAL_ULTRASONIC 1
+#endif
+#ifdef HYDRA_DUAL_TEST
+// Reutiliza exclusivamente o mapa virtual MON-HW: NÃO é uma conexão física aprovada.
+#define HYDRA_DUAL_ULTRASONIC 1
+#define OP_POCO_TRIG 17
+#define OP_POCO_ECHO 18
+#endif
 // Configuração única: conferir polaridades e calibrar antes de energizar as bombas.
 namespace Config {
+#if defined(HYDRA_TWO_PUMP_TEST)
+constexpr bool PUMP_OUTPUT_ENABLED[3]={false,true,true};
+#else
+constexpr bool PUMP_OUTPUT_ENABLED[3]={true,true,true};
+#endif
 constexpr uint8_t SOIL_PIN=14; // A0 no UNO
 constexpr uint8_t FLOAT_PINS[5]={2,3,8,9,10}; // rio, poço mínimo/máximo, caixa mínimo/máximo
 // Mínimas fecham para GND com água. Máximas ABREM ao atingir cheio (falha aberta segura).
@@ -9,6 +24,14 @@ constexpr uint8_t FLOAT_ACTIVE_LEVEL[5]={0,0,1,0,1};
 constexpr uint8_t RELAY_PINS[3]={7,5,4};
 constexpr uint8_t RELAY_ON=0, RELAY_OFF=1;
 constexpr uint8_t BUZZER_PIN=6, DHT_PIN=11, TRIG_PIN=16, ECHO_PIN=15;
+#ifdef HYDRA_DUAL_ULTRASONIC
+#if !defined(OP_POCO_TRIG) || !defined(OP_POCO_ECHO)
+#error "POCO_PIN_MAP_REQUIRED: TRIG/ECHO do Poco aguardam aprovacao tecnica"
+#endif
+constexpr uint8_t ULTRA_TRIG[2]={OP_POCO_TRIG,TRIG_PIN},ULTRA_ECHO[2]={OP_POCO_ECHO,ECHO_PIN};
+constexpr bool freeUltra(uint8_t pin){return pin>=12&&pin<=19&&pin!=14&&pin!=TRIG_PIN&&pin!=ECHO_PIN;}
+static_assert(freeUltra(OP_POCO_TRIG)&&freeUltra(OP_POCO_ECHO)&&OP_POCO_TRIG!=OP_POCO_ECHO,"POCO_PIN_CONFLICT");
+#endif
 // A2=16 (TRIG), A1=15 (ECHO digital/PCINT9); D12/D13 ficam livres.
 constexpr bool BUZZER_ACTIVE=true; // false usa tone() para buzzer passivo.
 constexpr uint16_t BUZZER_HZ=2000;

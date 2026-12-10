@@ -1,0 +1,16 @@
+{
+  "schema": 2,
+  "approved": false,
+  "board": "UNO_ATMEGA328P",
+  "build": "UNO_3P_2F_DUAL",
+  "pinsReviewed": false,
+  "electricalReviewed": false,
+  "sensorsReviewed": false,
+  "pumpOutputs": [true, true, true],
+  "floatCount": 2,
+  "floatRoles": [null, null],
+  "floatActiveLevels": [null, null],
+  "sourceB01Protection": null,
+  "pinMap": {"floats": [null,null], "relays": [7,5,4], "buzzer": 6, "dht": 11, "soil": 14, "boxTrig": 16, "boxEcho": 15, "pocoTrig": null, "pocoEcho": null},
+  "reservoirConfigSha256": null
+}

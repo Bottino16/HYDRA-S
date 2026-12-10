@@ -14,6 +14,9 @@ const {WeatherService}=require('./src/services/weather');
 const {monitoringRoutes}=require('./src/routes/monitoring-routes');
 const {AssistantService}=require('./src/assistant/service');
 const {assistantRoutes}=require('./src/assistant/routes');
+const {ReservoirMonitoring}=require('./src/services/reservoir-monitoring');
+const {reservoirRoutes}=require('./src/routes/reservoir-routes');
+const {ObserverRuntime}=require('./src/monitoring/observer-runtime');
 const asyncRoute = fn => (req,res,next) => Promise.resolve(fn(req,res,next)).catch(next);
 const fail = (status,message) => Object.assign(new Error(message),{status});
 function validUser(body) {
@@ -67,7 +70,11 @@ async function createApplication(options={}) {
   }));
   app.use('/api',auth,csrf);
   const apiLimit=rateLimit({windowMs:60000,limit:300,legacyHeaders:false,standardHeaders:'draft-8'});app.use('/api',apiLimit);
-  const sim=simulation(io,store,cfg,options.deviceOptions||{});await sim.ready;
+  const monitorDirectory=path.dirname(cfg.settingsFile||'.data/device-settings.json');
+  const reservoirMonitor=new ReservoirMonitoring({file:cfg.reservoirSettingsFile||path.join(monitorDirectory,'reservoir-monitoring.json')});
+  const sim=simulation(io,store,cfg,{reservoirMonitor,...options.deviceOptions});await sim.ready;
+  const observer=new ObserverRuntime({monitor:reservoirMonitor,simulate:cfg.simulate,mode:cfg.reservoirMonitorMode||'off',profileFile:cfg.observerProfileFile||path.join(monitorDirectory,'observer-hardware.json'),leaseDirectory:path.join(monitorDirectory,'observer-leases'),...options.observerOptions});
+  app.use('/api',reservoirRoutes({monitor:reservoirMonitor,device:sim,observer},master));
   const weather=options.weather||new WeatherService(cfg);
   const assistant=new AssistantService({store,device:sim,weather,config:cfg.assistant,provider:options.assistantProvider,simulate:cfg.simulate});
   app.use('/api',assistantRoutes(assistant));
@@ -145,7 +152,7 @@ async function createApplication(options={}) {
       if(error||!data||!store.byId(data.userId)?.ativo||(!data.expiresAt||data.expiresAt<=Date.now()))socket.disconnect(true);
     });
   },1000);socketExpiry.unref();
-  return {app,server,io,store,device:sim,assistant,async close(){assistant.close();clearInterval(socketExpiry);clearInterval(cleanup);clearInterval(retention);await sim.close();await new Promise(resolve=>io.close(resolve));await store.close();}};
+  return {app,server,io,store,device:sim,assistant,observer,async close(){assistant.close();clearInterval(socketExpiry);clearInterval(cleanup);clearInterval(retention);await observer.disconnect();await sim.close();await new Promise(resolve=>io.close(resolve));await store.close();}};
 }
 async function start(){const cfg=config(),instance=await createApplication({config:cfg});await new Promise(resolve=>instance.server.listen(cfg.port,cfg.host,resolve));console.log(`SDA: ${cfg.origin} | ${cfg.simulate?'simulação':'serial (validação física pendente)'} | banco: ${instance.store.mode}`);if(instance.store.message)console.warn(instance.store.message);return instance;}
 if(require.main===module)start().catch(error=>{console.error(error.message);process.exitCode=1;});

@@ -1,0 +1,28 @@
+{
+  "captured": "2026-12-07",
+  "gitHead": "387c2bf67289b7049785bfd02d9d1c16cf2e381a",
+  "source": "firmware/sda",
+  "note": "Cópia do código de trabalho, incluindo Control.h previamente modificado. Não comprova o programa gravado na placa.",
+  "files": [
+    {
+      "file": "Config.h",
+      "sha256": "1b88715da88b32122ddd14941241577d52fb743ea3dab651af8ecf5d5a9b6eea"
+    },
+    {
+      "file": "Control.h",
+      "sha256": "8ec041a96fa3474d1937cf913e610f80972c91233df23f2b3922a9e6e770b61f"
+    },
+    {
+      "file": "Sensors.h",
+      "sha256": "b3e8a1f0e8964cbc74f7dda594adcb36463cb54f908eb56845a7428877bab88c"
+    },
+    {
+      "file": "Protocol.h",
+      "sha256": "7db999568fbef2236e487f5efdbc7ce0a266b8f6ee18b0e031055193b5bc3e60"
+    },
+    {
+      "file": "sda.ino",
+      "sha256": "0174849d4f784f8968c2a5a9028d8247632726bea18ce61910720f3f334313fe"
+    }
+  ]
+}

@@ -18,6 +18,7 @@ class Scheduler{
     let reason=null;const state=this.device.snapshot();
     if(!profile)reason='Perfil de planta ausente ou removido.';
     else if(!state.connected||state.solo===null)reason='Sem dados recentes do controlador.';
+    else if(state.modo==='MANUAL'||state.emergency)reason='Automação suspensa em MANUAL; ocorrência não será reproduzida após retomada.';
     else if(state.solo>=Number(profile.limite_umidade))reason='Solo acima do limite do perfil: '+profile.limite_umidade+'%.';
     else if(!Number.isInteger(row.duracao)||row.duracao<1||row.duracao*60000>limits.cycles[2])reason='Duração excede o ciclo seguro da bomba 3.';
     else if(state.pumps[2]||this.device.irrigationPending())reason='Irrigação já em andamento ou em fila.';

@@ -12,6 +12,8 @@ function validate(data){
  if(data.type!=='state'||!nullable(data.solo,0,100)||!nullable(data.temperatura,0,60)||!nullable(data.umidade_ar,0,100)||!nullable(data.caixa,0,100)||!Array.isArray(data.boias)||data.boias.length!==5||data.boias.some(v=>v!==null&&typeof v!=='boolean')||!validPumps(data.pumps)||!['AUTO','MANUAL'].includes(data.modo)||!Number.isInteger(data.alertas)||data.alertas<0||data.alertas>511)throw new Error('Estado inválido.');
  if(data.solo_bruto!==undefined&&(!nullable(data.solo_bruto,0,1023)||(data.solo_bruto!==null&&!Number.isInteger(data.solo_bruto))))throw new Error('Leitura bruta inválida.');
  for(const name of ['rio','poco'])if(data[name]!==undefined&&!nullable(data[name],0,100))throw new Error('Nível inválido.');
+ if(data.caixa_mm!==undefined&&(!nullable(data.caixa_mm,20,4000)||(data.caixa_mm!==null&&!Number.isInteger(data.caixa_mm))))throw new Error('Distância da Caixa inválida.');
+ if(data.poco_mm!==undefined&&(!nullable(data.poco_mm,20,4000)||(data.poco_mm!==null&&!Number.isInteger(data.poco_mm))))throw new Error('Distância do Poço inválida.');
 }
 function validateCommand(data){
  const fields={heartbeat:['cmd'],setMode:['cmd','mode'],pump:['cmd','id','on','ms'],setThresholds:['cmd','dry','wet'],calibrate:['cmd','dry','wet']};

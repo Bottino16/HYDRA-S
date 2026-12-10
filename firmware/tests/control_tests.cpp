@@ -7,7 +7,7 @@ extern "C" {volatile Report report={};volatile uint8_t mailbox[9]={};volatile ui
 #define CHECK(value) do{report.checks++;if(!(value)){report.failures++;if(!report.first)report.first=__LINE__;}}while(0)
 Sda::Input good(uint32_t now){Sda::Input s;s.validFloats=31;s.floats[0]=true;s.floats[1]=true;s.floats[3]=true;s.soil=10;s.boxPercent=50;s.soilValid=s.ultraValid=s.dhtValid=true;s.floatAt=s.soilAt=s.ultraAt=s.dhtAt=now;return s;}
 uint8_t bits(const Sda::Control &c){return c.pumps[0]|(c.pumps[1]<<1)|(c.pumps[2]<<2);}
-void step(Sda::Control &c,Sda::Input &s,uint32_t now){s.floatAt=s.soilAt=s.ultraAt=s.dhtAt=now;c.step(s,now);}
+void step(Sda::Control &c,Sda::Input &s,uint32_t now){s.floatAt=s.soilAt=s.ultraAt=s.dhtAt=now;c.heartbeat(now);c.step(s,now);}
 void matrix(){
  const uint32_t now=Config::BOOT_HOLD_MS;
  for(uint8_t mask=0;mask<32;mask++)for(uint8_t valid=0;valid<32;valid++)for(uint8_t id=1;id<=3;id++){
@@ -25,10 +25,10 @@ void matrix(){
 }
 void scenarios(){
  uint32_t now=Config::BOOT_HOLD_MS;Sda::Input s=good(now);
- {Sda::Control c;CHECK(bits(c)==0);c.step(s,now-1);CHECK(bits(c)==0);c.step(s,now);CHECK(c.pumps[2]);report.scenarios++;}
- {Sda::Control c;step(c,s,now);s.soil=30;step(c,s,now+1);CHECK(c.pumps[2]);s.soil=Config::WET;step(c,s,now+2);CHECK(!c.pumps[2]);s.soil=10;step(c,s,now+3);CHECK(!c.pumps[2]);step(c,s,now+2+Config::MIN_OFF_MS[2]);CHECK(c.pumps[2]);report.scenarios++;}
+ {Sda::Control c;CHECK(bits(c)==0);CHECK(c.mode==Sda::MANUAL);c.step(s,now-1);CHECK(bits(c)==0);c.step(s,now);CHECK(bits(c)==0);c.setMode(Sda::AUTO,now);c.step(s,now);CHECK(c.pumps[2]);report.scenarios++;}
+ {Sda::Control c;c.setMode(Sda::AUTO,now);step(c,s,now);s.soil=30;step(c,s,now+1);CHECK(c.pumps[2]);s.soil=Config::WET;step(c,s,now+2);CHECK(!c.pumps[2]);s.soil=10;step(c,s,now+3);CHECK(!c.pumps[2]);step(c,s,now+2+Config::MIN_OFF_MS[2]);CHECK(c.pumps[2]);report.scenarios++;}
  s=good(now);
- {Sda::Control c;step(c,s,now);step(c,s,now+Config::MAX_CYCLE_MS[2]);CHECK(!c.pumps[2]);CHECK(c.alerts&Sda::TIME_LIMIT);step(c,s,now+Config::MAX_CYCLE_MS[2]+1);CHECK(!c.pumps[2]);report.scenarios++;}
+ {Sda::Control c;c.setMode(Sda::AUTO,now);step(c,s,now);step(c,s,now+Config::MAX_CYCLE_MS[2]);CHECK(!c.pumps[2]);CHECK(c.alerts&Sda::TIME_LIMIT);step(c,s,now+Config::MAX_CYCLE_MS[2]+1);CHECK(!c.pumps[2]);report.scenarios++;}
  for(uint8_t sensor=0;sensor<4;sensor++){
   s=good(now);Sda::Control c;c.setMode(Sda::MANUAL,now);c.request(3,true,now);step(c,s,now);CHECK(c.pumps[2]);
   if(sensor==0)s.soilValid=false;if(sensor==1)s.ultraValid=false;if(sensor==2)s.dhtValid=false;if(sensor==3)s.validFloats=7;
@@ -39,12 +39,12 @@ void scenarios(){
   if(id==1)s.floats[0]=false;if(id==2)s.floats[1]=false;if(id==3){s.floats[3]=false;s.boxPercent=0;}
   step(c,s,now+1);CHECK(!c.pumps[id-1]);report.scenarios++;
  }
- {s=good(now);s.soil=50;Sda::Control c;c.setMode(Sda::MANUAL,now);c.request(1,true,now);step(c,s,now);CHECK(c.pumps[0]);step(c,s,now+Config::HEARTBEAT_MS);CHECK(c.mode==Sda::AUTO);CHECK(!c.pumps[0]);CHECK(c.alerts&Sda::LINK_LOST);report.scenarios++;}
- {s=good(now);Sda::Control c;c.setMode(Sda::MANUAL,now);for(uint8_t id=1;id<=3;id++)c.request(id,true,now);step(c,s,now);CHECK(bits(c)==1);c.request(1,false,now+1);step(c,s,now+1);CHECK(bits(c)==0);step(c,s,now+Config::START_GAP_MS-1);CHECK(bits(c)==0);step(c,s,now+Config::START_GAP_MS);CHECK(bits(c)==2);CHECK(Config::MAX_SIMULTANEOUS==1);report.scenarios++;}
+ {s=good(now);s.soil=50;Sda::Control c;c.setMode(Sda::MANUAL,now);c.request(1,true,now);step(c,s,now);CHECK(c.pumps[0]);s.floatAt=s.soilAt=s.ultraAt=s.dhtAt=now+Config::HEARTBEAT_MS;c.step(s,now+Config::HEARTBEAT_MS);CHECK(c.mode==Sda::MANUAL);CHECK(!c.pumps[0]);CHECK(c.alerts&Sda::LINK_LOST);report.scenarios++;}
+ {s=good(now);Sda::Control c;c.setMode(Sda::MANUAL,now);for(uint8_t id=1;id<=3;id++)c.request(id,true,now);step(c,s,now);CHECK(bits(c)==1);c.request(1,false,now+1);step(c,s,now+1);CHECK(bits(c)==0);step(c,s,now+Config::START_GAP_MS-1);CHECK(bits(c)==0);step(c,s,now+Config::START_GAP_MS);CHECK(bits(c)==0);CHECK(c.request(2,true,now+Config::START_GAP_MS));step(c,s,now+Config::START_GAP_MS);CHECK(bits(c)==2);CHECK(Config::MAX_SIMULTANEOUS==1);report.scenarios++;}
  {s=good(now);Sda::Control c;c.setMode(Sda::MANUAL,now);c.request(1,true,now);s.dhtAt=now-Config::DHT_STALE_MS-1;c.step(s,now);CHECK(bits(c)==0);CHECK(c.alerts&Sda::SENSOR_ERROR);report.scenarios++;}
  {s=good(now);Sda::Control c;c.setMode(Sda::MANUAL,now);c.request(2,true,now);s.boxPercent=100;s.floats[3]=false;c.step(s,now);CHECK(bits(c)==0);CHECK(c.alerts&Sda::SENSOR_ERROR);report.scenarios++;}
- {s=good(now);Sda::Control c;CHECK(!c.request(3,true,now));CHECK(!c.thresholds(40,25));CHECK(!c.thresholds(10,101));CHECK(c.thresholds(99,100));report.scenarios++;}
- {const uint32_t boot=0xfffff000UL;Sda::Control c(boot);s=good(boot+Config::BOOT_HOLD_MS);c.step(s,boot+Config::BOOT_HOLD_MS);CHECK(c.pumps[2]);step(c,s,boot+Config::BOOT_HOLD_MS+Config::MAX_CYCLE_MS[2]);CHECK(!c.pumps[2]);report.scenarios++;}
+ {s=good(now);Sda::Control c;c.setMode(Sda::AUTO,now);CHECK(!c.request(3,true,now));CHECK(!c.thresholds(40,25));CHECK(!c.thresholds(10,101));CHECK(c.thresholds(99,100));report.scenarios++;}
+ {const uint32_t boot=0xfffff000UL;Sda::Control c(boot);c.setMode(Sda::AUTO,boot);s=good(boot+Config::BOOT_HOLD_MS);c.step(s,boot+Config::BOOT_HOLD_MS);CHECK(c.pumps[2]);step(c,s,boot+Config::BOOT_HOLD_MS+Config::MAX_CYCLE_MS[2]);CHECK(!c.pumps[2]);report.scenarios++;}
  {Sda::Debounced f;f.sample(true,0);CHECK(!f.valid);f.sample(false,20);f.sample(true,40);f.sample(true,40+Config::DEBOUNCE_MS-1);CHECK(!f.valid);f.sample(true,40+Config::DEBOUNCE_MS);CHECK(f.valid&&f.value);report.scenarios++;}
  {Sda::Median m;m.add(600,0);m.add(650,1);CHECK(!m.valid);m.add(700,2);CHECK(m.valid);CHECK(m.distance()==111);m.add(0,3);CHECK(!m.valid&&m.count==0);m.add(600,4);CHECK(!m.valid);m.add(Config::ULTRA_TIMEOUT_US+1,5);CHECK(!m.valid);report.scenarios++;}
  {uint8_t out=0;CHECK(Sda::soilPercent(800,800,300,out)&&out==0);CHECK(Sda::soilPercent(300,800,300,out)&&out==100);CHECK(!Sda::soilPercent(0,800,300,out));CHECK(!Sda::soilPercent(1023,800,300,out));CHECK(!Sda::soilPercent(500,300,800,out));report.scenarios++;}
@@ -55,11 +55,11 @@ void allTimers(){
   c.heartbeat(now+Config::MAX_CYCLE_MS[id-1]-1);step(c,s,now+Config::MAX_CYCLE_MS[id-1]-1);CHECK(c.pumps[id-1]);
   step(c,s,now+Config::MAX_CYCLE_MS[id-1]);CHECK(!c.pumps[id-1]);CHECK(c.alerts&Sda::TIME_LIMIT);
   now+=Config::MAX_CYCLE_MS[id-1];c.request(id,true,now+1);step(c,s,now+1);CHECK(!c.pumps[id-1]);
-  c.heartbeat(now+Config::MIN_OFF_MS[id-1]);step(c,s,now+Config::MIN_OFF_MS[id-1]);CHECK(c.pumps[id-1]);report.scenarios++;
+  c.heartbeat(now+Config::MIN_OFF_MS[id-1]);CHECK(c.request(id,true,now+Config::MIN_OFF_MS[id-1]));step(c,s,now+Config::MIN_OFF_MS[id-1]);CHECK(c.pumps[id-1]);report.scenarios++;
  }
  // Enchimento mantém demanda depois da mínima e cessa na máxima.
- {uint32_t now=Config::BOOT_HOLD_MS;Sda::Input s=good(now);s.soil=80;s.floats[1]=false;Sda::Control c;step(c,s,now);CHECK(c.pumps[0]);s.floats[1]=true;step(c,s,now+1);CHECK(c.pumps[0]);s.floats[2]=true;step(c,s,now+2);CHECK(!c.pumps[0]);report.scenarios++;}
- {uint32_t now=Config::BOOT_HOLD_MS;Sda::Input s=good(now);s.soil=80;s.floats[3]=false;s.boxPercent=0;Sda::Control c;step(c,s,now);CHECK(c.pumps[1]);s.floats[3]=true;s.boxPercent=50;step(c,s,now+1);CHECK(c.pumps[1]);s.floats[4]=true;s.boxPercent=100;step(c,s,now+2);CHECK(!c.pumps[1]);report.scenarios++;}
+ {uint32_t now=Config::BOOT_HOLD_MS;Sda::Input s=good(now);s.soil=80;s.floats[1]=false;Sda::Control c;c.setMode(Sda::AUTO,now);step(c,s,now);CHECK(c.pumps[0]);s.floats[1]=true;step(c,s,now+1);CHECK(c.pumps[0]);s.floats[2]=true;step(c,s,now+2);CHECK(!c.pumps[0]);report.scenarios++;}
+ {uint32_t now=Config::BOOT_HOLD_MS;Sda::Input s=good(now);s.soil=80;s.floats[3]=false;s.boxPercent=0;Sda::Control c;c.setMode(Sda::AUTO,now);step(c,s,now);CHECK(c.pumps[1]);s.floats[3]=true;s.boxPercent=50;step(c,s,now+1);CHECK(c.pumps[1]);s.floats[4]=true;s.boxPercent=100;step(c,s,now+2);CHECK(!c.pumps[1]);report.scenarios++;}
 }
 
 void protocol(){

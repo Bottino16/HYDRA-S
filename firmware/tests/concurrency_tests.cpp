@@ -9,6 +9,7 @@ int main(){
  now++;s.floatAt=s.soilAt=s.ultraAt=s.dhtAt=now;c.step(s,now);CHECK(c.pumps[0]&&!c.pumps[1]);
  now=Config::BOOT_HOLD_MS+Config::START_GAP_MS;s.floatAt=s.soilAt=s.ultraAt=s.dhtAt=now;c.step(s,now);CHECK(c.pumps[0]&&c.pumps[1]&&!c.pumps[2]);
  now+=Config::START_GAP_MS;s.floatAt=s.soilAt=s.ultraAt=s.dhtAt=now;c.step(s,now);CHECK(c.pumps[0]&&c.pumps[1]&&!c.pumps[2]);
- c.request(1,false,now);s.floatAt=s.soilAt=s.ultraAt=s.dhtAt=now;c.step(s,now);CHECK(!c.pumps[0]&&c.pumps[1]&&c.pumps[2]);
+ c.request(1,false,now);s.floatAt=s.soilAt=s.ultraAt=s.dhtAt=now;c.step(s,now);CHECK(!c.pumps[0]&&c.pumps[1]&&!c.pumps[2]);
+ c.request(3,true,now);c.step(s,now);CHECK(c.pumps[2]);
  CHECK(Config::MAX_SIMULTANEOUS==2);report.scenarios=1;report.done=1;for(;;){};
 }

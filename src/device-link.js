@@ -8,7 +8,7 @@ class DeviceLink extends EventEmitter{
   const {seq,data}=frame;
   if(data.type==='boot'){
    // Boot só é aceito com seq=0; não produz estado ligado nem confirma comando.
-   if(seq!==0){this.rejected++;return false;}this.reset('Arduino reiniciado.');this.lastSeq=seq;this.emit('boot');return true;
+   if(seq!==0){this.rejected++;return false;}this.reset('Arduino reiniciado.');this.manualSafe=data.manualSafe===true;this.physicalProfile=data.profile;this.physicalFloatCount=data.physicalFloatCount===2?2:5;this.lastSeq=seq;this.emit('boot');return true;
   }
   if(this.lastSeq!==null){const delta=(seq-this.lastSeq)>>>0;if(delta===0||delta>=0x80000000){this.rejected++;this.emit('discard','sequence');return false;}}
   this.lastSeq=seq;
@@ -24,25 +24,27 @@ class DeviceLink extends EventEmitter{
  snapshot(){
   const connected=!!this.state&&this.clock()-this.at<=this.staleMs;
   const visible={...this.state};
-  if(!connected){for(const key of ['solo','solo_bruto','temperatura','umidade_ar','caixa','rio','poco','modo','alertas'])visible[key]=null;visible.boias=[null,null,null,null,null];}
+  if(!connected){for(const key of ['solo','solo_bruto','temperatura','umidade_ar','caixa','caixa_mm','poco_mm','rio','poco','modo','alertas'])visible[key]=null;visible.boias=[null,null,null,null,null];}
   return {...visible,connected,receivedAt:this.at,pumps:connected?this.state.pumps:[null,null,null],rejected:this.rejected};
  }
- command(data){
+ cancelWaiting(predicate,message='Comando cancelado por uma parada prioritária.',status=409){
+  const keep=[];for(const job of this.waiting){if(predicate(job.data))job.reject(Object.assign(new Error(message),{status}));else keep.push(job);}this.waiting=keep;
+ }
+ command(data,{priority=false}={}){
   if(this.waiting.length>=16)return Promise.reject(Object.assign(new Error('Fila de comandos cheia.'),{status:429}));
-  const seq=this.seq=(this.seq+1)>>>0;
-  return new Promise((resolve,reject)=>{this.waiting.push({seq,data,resolve,reject});this.flush();});
+  return new Promise((resolve,reject)=>{const job={data,resolve,reject};if(priority)this.waiting.unshift(job);else this.waiting.push(job);this.flush();});
  }
  flush(){
   if(this.pending.size||!this.waiting.length)return;
-  const {seq,data,resolve,reject}=this.waiting.shift();
-  const timer=setTimeout(()=>{this.pending.delete(seq);reject(Object.assign(new Error('Arduino não confirmou o comando; estado físico não presumido.'),{status:504}));this.flush();},this.ackMs);timer.unref();
+  const {data,resolve,reject}=this.waiting.shift(),seq=this.seq=(this.seq+1)>>>0;
+  const timer=setTimeout(()=>{this.pending.delete(seq);reject(Object.assign(new Error('Arduino não confirmou o comando; estado físico não presumido.'),{status:504}));this.cancelWaiting(d=>!(d.cmd==='pump'&&!d.on),'Confirmação perdida; novo acionamento exige dados recentes.');this.state=null;this.at=0;this.emit('state',this.snapshot());this.flush();},this.ackMs);timer.unref();
   this.pending.set(seq,{resolve,reject,timer});
   try{this.send(encode(seq,data));}catch(error){clearTimeout(timer);this.pending.delete(seq);reject(error);queueMicrotask(()=>this.flush());}
  }
  reset(message='Conexão serial interrompida.'){
   for(const pending of this.pending.values()){clearTimeout(pending.timer);pending.reject(Object.assign(new Error(message),{status:503}));}
   for(const pending of this.waiting)pending.reject(Object.assign(new Error(message),{status:503}));this.waiting=[];
-  this.pending.clear();this.lastSeq=null;this.state=null;this.at=0;this.emit('state',this.snapshot());
+  this.pending.clear();this.lastSeq=null;this.state=null;this.at=0;this.manualSafe=false;this.physicalProfile=null;this.physicalFloatCount=null;this.emit('state',this.snapshot());
  }
  close(){this.reset('Conexão encerrada.');this.removeAllListeners();}
 }

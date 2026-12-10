@@ -1,0 +1,20 @@
+{
+  "poco": {
+    "shape": "rectangular",
+    "heightMm": 250,
+    "lengthMm": 400,
+    "widthMm": 250,
+    "capacityL": 25,
+    "source": "USER_PROJECT_REFERENCE",
+    "physicallyVerified": false
+  },
+  "caixa": {
+    "shape": "rectangular",
+    "heightMm": 100,
+    "lengthMm": 300,
+    "widthMm": 200,
+    "capacityL": 6,
+    "source": "USER_PROJECT_REFERENCE",
+    "physicallyVerified": false
+  }
+}

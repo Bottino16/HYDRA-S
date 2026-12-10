@@ -10,9 +10,9 @@ class SerialTransport{
     if(ports.length!==1)return;path=ports[0].path;
    }
    if(this.closed)return;
-   const port=new this.Port({path,baudRate:9600,autoOpen:false});this.port=port;
-   port.on('error',()=>{if(this.port===port)this.port=null;this.buffer='';this.reset('Erro serial.');if(port.isOpen)port.close();});port.on('close',()=>{if(this.port!==port)return;this.port=null;this.buffer='';this.overflow=false;this.reset();});
-   port.on('data',chunk=>{for(const byte of chunk){if(byte===10){if(!this.overflow)this.receive(this.buffer+'\n');this.buffer='';this.overflow=false;}else if(!this.overflow){this.buffer+=String.fromCharCode(byte);if(this.buffer.length>MAX_LINE){this.buffer='';this.overflow=true;}}}});
+   const port=new this.Port({path,baudRate:9600,autoOpen:false,lock:true});this.port=port;
+   port.on('error',()=>{if(this.port!==port)return;this.port=null;this.buffer='';this.overflow=false;this.reset('Erro serial.');if(port.isOpen)port.close();});port.on('close',()=>{if(this.port!==port)return;this.port=null;this.buffer='';this.overflow=false;this.reset();});
+   port.on('data',chunk=>{if(this.closed||this.port!==port)return;for(const byte of chunk){if(byte===10){if(!this.overflow)this.receive(this.buffer+'\n');this.buffer='';this.overflow=false;}else if(!this.overflow){this.buffer+=String.fromCharCode(byte);if(this.buffer.length>MAX_LINE){this.buffer='';this.overflow=true;}}}});
    port.open(error=>{if(error){if(this.port===port)this.port=null;this.reset('Porta serial indisponível.');}});
   }catch{this.reset('Detecção serial indisponível.');}finally{this.opening=false;}
  }

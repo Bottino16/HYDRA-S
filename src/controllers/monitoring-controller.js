@@ -26,8 +26,9 @@ function monitoringController({store,device,weather}){return {
  simulation:async(req,res)=>res.json(await device.simulationControl(req.body,req.user.id)),
  pump:async(req,res)=>res.json({sucesso:true,ack:await device.pumpId(Number(req.params.id),req.body.on,req.body.ms??0,{userId:req.user.id})}),
  irrigate:async(req,res)=>res.json({sucesso:true,ack:await device.pump(req.body.minutos,{userId:req.user.id})}),
- stop:async(req,res)=>res.json({sucesso:true,ack:await device.stop()}),
- mode:async(req,res)=>{if(!['AUTO','MANUAL'].includes(req.body.mode))throw Object.assign(new Error('Modo inválido.'),{status:400});res.json({sucesso:true,ack:await device.command({cmd:'setMode',mode:req.body.mode})});},
+ stop:async(req,res)=>res.json({sucesso:true,ack:await device.stop({userId:req.user.id})}),
+ emergency:async(req,res)=>res.json({sucesso:true,ack:await device.emergencyStop({userId:req.user.id})}),
+ mode:async(req,res)=>{if(!['AUTO','MANUAL'].includes(req.body.mode))throw Object.assign(new Error('Modo inválido.'),{status:400});res.json({sucesso:true,ack:await device.command({cmd:'setMode',mode:req.body.mode},{userId:req.user.id})});},
  thresholds:async(req,res)=>{const {dry,wet}=req.body;if(!Number.isInteger(dry)||!Number.isInteger(wet)||dry<1||dry>=wet||wet>100)throw Object.assign(new Error('Limiares inválidos.'),{status:400});res.json({sucesso:true,ack:await device.command({cmd:'setThresholds',dry,wet})});},
  calibrate:async(req,res)=>{const {dry,wet}=req.body;if(!Number.isInteger(dry)||!Number.isInteger(wet)||wet<0||dry>1023||dry<=wet+50)throw Object.assign(new Error('Calibração inválida.'),{status:400});res.json({sucesso:true,ack:await device.command({cmd:'calibrate',dry,wet})});}
 };}

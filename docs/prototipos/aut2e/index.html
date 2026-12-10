@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; img-src 'self' data:; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>HYDRA-S · Pré-visualização da automação</title>
+<link rel="stylesheet" href="../../../public/ui-foundation.css"><link rel="stylesheet" href="preview.css">
+<script src="presentation.js" defer></script><script src="preview.js" defer></script></head>
+<body><a class="skip-link" href="#automation">Pular para a automação</a>
+<div class="preview-banner"><b>PRÉ-VISUALIZAÇÃO · SIMULAÇÃO</b><span>Estados de demonstração. Sem conexão com o sistema operacional.</span></div>
+<header class="masthead"><div class="brandmark" aria-label="HYDRA-S"><span class="watermark" aria-hidden="true">≈</span><div><strong>HYDRA-S</strong><small>INTELIGÊNCIA HÍDRICA</small></div></div><button id="theme" type="button" aria-pressed="false">Tema claro</button></header>
+<main><header class="intro"><div><p class="eyebrow">CENTRAL DE OPERAÇÃO / AUT-2E</p><h1>Automação sob controle.</h1><p>Intenção, evidência e segurança — cada estado no seu lugar.</p></div><span class="version">v1 operacional preservado</span></header>
+<section class="preview-tools" aria-labelledby="preview-label"><div><h2 id="preview-label">Laboratório de estados</h2><p>Troque o cenário para avaliar a apresentação. Isso não executa ações.</p></div><label>Cenário ilustrativo<select id="scenario"></select></label><label>Papel ilustrativo<select id="role"><option value="master">MASTER</option><option value="cliente">CLIENTE</option></select></label></section>
+<div id="automation" tabindex="-1"></div>
+<section class="reference" aria-labelledby="reference-title"><div><p class="eyebrow">COMUNICAÇÃO CLARA</p><h2 id="reference-title">Avisos não são permissões.</h2><p>Exemplos de mensagens para a futura integração. Não são diagnósticos do seu sistema.</p></div><label>Mensagem de referência<select id="notice"></select></label><p id="notice-content" role="status" aria-live="polite"></p></section>
+<footer>PRÉVIA ISOLADA · Nenhuma API, socket ou porta serial conectada.<br>Firmware NÃO VALIDADO fisicamente. Uma saída lógica não comprova vazão ou parada mecânica.</footer></main>
+</body></html>

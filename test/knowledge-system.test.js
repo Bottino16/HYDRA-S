@@ -12,7 +12,7 @@ test('IA-2C.1: perguntas obrigatórias e agronomia recuperam evidência explicat
 });
 test('IA-2C.1: tópicos adicionais cobrem ACK sem partida, limites e sensores sem inventar hardware',()=>{
  const rag=new Knowledge('knowledge');
- const topics=[['O que significa ACK pendente na bomba?','hydra-comandos-confirmacao.md',['ACK aceito não significa bomba ligada','pumps pode continuar false']],['Como funcionam AUTO e MANUAL?','hydra-modos-protecoes.md',['volta a AUTO com travas','não garante permanecer desligado']],['O que significa ESTIMATIVA de consumo de água?','hydra-consumo-estimativa.md',['sempre ESTIMATIVA','volume fica ausente, não zero medido']],['Quais sensores estão disponíveis no HYDRA-S?','hydra-sensores-leituras.md',['DHT11','cinco boias discretas','sem medição física']]];
+ const topics=[['O que significa ACK pendente na bomba?','hydra-comandos-confirmacao.md',['ACK aceito não significa bomba ligada','pumps pode continuar false']],['Como funcionam AUTO e MANUAL?','hydra-modos-protecoes.md',['permanece em MANUAL','ação explícita do MASTER']],['O que significa ESTIMATIVA de consumo de água?','hydra-consumo-estimativa.md',['sempre ESTIMATIVA','volume fica ausente, não zero medido']],['Quais sensores estão disponíveis no HYDRA-S?','hydra-sensores-leituras.md',['DHT11','cinco boias discretas','sem medição física']]];
  for(const [question,id,parts] of topics){const first=rag.search(question)[0];assert.equal(first?.id,id,question);for(const part of parts)assert.ok(first.text.includes(part),question+': '+part);}
  const sensors=read('knowledge/hydra-sensores-leituras.md');assert.match(sensors,/firmware atual transmite suas boias, mas não percentuais contínuos/);
  assert.match(read('knowledge/hydra-cinco-boias.md'),/alturas físicas e orientação real ainda precisam de conferência/);
@@ -24,7 +24,7 @@ test('IA-2C.1: documentação técnica corresponde aos pinos, limites e caminhos
  assert.match(config,/TRIG_PIN=16, ECHO_PIN=15/);assert.match(config,/MAX_CYCLE_MS\[3\]=\{120000,120000,60000\}/);assert.match(config,/MIN_OFF_MS\[3\]=\{30000,30000,30000\}/);
  for(const [name,value] of [['MAX_SIMULTANEOUS',1],['START_GAP_MS',2000],['BOOT_HOLD_MS',5000],['HEARTBEAT_MS',10000]])assert.match(config,new RegExp(name+'='+value+'[;,]'));
  assert.match(sim,/if\(p\[0\]\).*this\.river-=dt;this\.well\+=4\*dt/);assert.match(sim,/if\(p\[1\]\).*this\.well-=3\*dt;this\.box\+=3\*dt/);assert.match(sim,/if\(p\[2\]\).*this\.box-=1\.6\*dt;this\.soil\+=2\*dt/);
- assert.match(control,/this\.mode='AUTO';this\.linkLost=true/);
+ assert.match(control,/this\.mode='MANUAL';this\.linkLost=true/);
  assert.match(read('src/assistant/service.js'),/Texto do modelo NÃO participa desta decisão/);
  assert.match(read('src/db/operational-store.js'),/status==='concluida'\?Math\.max/);
  assert.match(read('knowledge/hydra-consumo-estimativa.md'),/Somar os volumes das três bombas pode contar a mesma água/);

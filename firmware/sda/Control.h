@@ -13,23 +13,25 @@ struct Input {
 };
 class Control {
  public:
- bool pumps[3]={false,false,false};Reason reasons[3]={BOOT,BOOT,BOOT};Mode mode=AUTO;
+ bool pumps[3]={false,false,false};Reason reasons[3]={BOOT,BOOT,BOOT};Mode mode=MANUAL;
  uint16_t alerts=STARTUP;uint8_t dry=Config::DRY,wet=Config::WET;
  bool requested[3]={false,false,false};
  Control(uint32_t now=0):bootAt(now){}
+ // Limpa demandas na suspensão/troca de modo; também reutilizada pelo harness AUT-2B.
+ void clearAutoDemand(){fillWell=false;fillBox=false;irrigate=false;}
  void notifyBlocked(uint32_t now){blockedAt=now;hasBlocked=true;alerts|=BLOCKED;}
  void heartbeat(uint32_t now){heartbeatAt=now;seenHeartbeat=true;linkLost=false;}
- void setMode(Mode value,uint32_t now){for(uint8_t i=0;i<3;i++){off(i,now);requested[i]=false;}mode=value;heartbeat(now);}
+ void setMode(Mode value,uint32_t now){for(uint8_t i=0;i<3;i++){off(i,now);requested[i]=false;}clearAutoDemand();mode=value;heartbeat(now);}
  bool thresholds(uint8_t d,uint8_t w){if(d<1||d>=w||w>100)return false;dry=d;wet=w;return true;}
  bool request(uint8_t id,bool on,uint32_t now,uint32_t duration=0){
-  if(id<1||id>3||mode!=MANUAL||duration>Config::MAX_CYCLE_MS[id-1])return false;
+  if(id<1||id>3||!Config::PUMP_OUTPUT_ENABLED[id-1]||mode!=MANUAL||duration>Config::MAX_CYCLE_MS[id-1])return false;
   const uint8_t i=id-1;requested[i]=on;manualDuration[i]=duration?duration:Config::MAX_CYCLE_MS[i];
-  if(!on)off(i,now);heartbeat(now);return true;
+  if(!on){off(i,now);for(uint8_t j=0;j<3;j++)if(!pumps[j])requested[j]=false;}heartbeat(now);return true;
  }
  void step(const Input &s,uint32_t now){
   alerts=0;if(hasBlocked&&elapsed(now,blockedAt)<Config::ALERT_HOLD_MS)alerts|=BLOCKED;else hasBlocked=false;
-  if(mode==MANUAL&&(!seenHeartbeat||elapsed(now,heartbeatAt)>=Config::HEARTBEAT_MS)){
-   for(uint8_t i=0;i<3;i++){off(i,now);requested[i]=false;}mode=AUTO;linkLost=true;
+  if(!seenHeartbeat||elapsed(now,heartbeatAt)>=Config::HEARTBEAT_MS){
+   for(uint8_t i=0;i<3;i++){off(i,now);requested[i]=false;}clearAutoDemand();mode=MANUAL;linkLost=true;
   }
   if(linkLost)alerts|=LINK_LOST;
   bool fv[5];for(uint8_t i=0;i<5;i++)fv[i]=(s.validFloats&(1<<i))&&elapsed(now,s.floatAt)<=Config::FLOAT_STALE_MS;
@@ -50,6 +52,7 @@ class Control {
   if(!box||!well||!s.floats[1]||s.floats[4])fillBox=false;else if(!s.floats[3])fillBox=true;
   if(!soil||!box||!ultra||!s.floats[3]||s.soil>=wet)irrigate=false;else if(s.soil<dry)irrigate=true;
   bool want[3]={mode==AUTO?fillWell:requested[0],mode==AUTO?fillBox:requested[1],mode==AUTO?irrigate:requested[2]};
+  for(uint8_t i=0;i<3;i++)if(!Config::PUMP_OUTPUT_ENABLED[i]){want[i]=false;requested[i]=false;off(i,now);}
   for(uint8_t i=0;i<3;i++){
    Reason r=OK;
    if(boot)r=BOOT;
@@ -60,7 +63,7 @@ class Control {
    if(pumps[i]&&elapsed(now,startedAt[i])>=(mode==MANUAL?manualDuration[i]:Config::MAX_CYCLE_MS[i])){
     off(i,now);requested[i]=false;want[i]=false;r=MAX_TIME;alerts|=TIME_LIMIT;notifyBlocked(now);
    }
-   if(r!=OK||!want[i])off(i,now);
+   if(r!=OK||!want[i]){off(i,now);if(mode==MANUAL&&r!=OK){requested[i]=false;want[i]=false;}}
    if(r==OK&&!pumps[i]&&hasStopped[i]&&elapsed(now,stoppedAt[i])<Config::MIN_OFF_MS[i])r=COOLDOWN;
    reasons[i]=r;
    if(want[i]&&r!=OK)alerts|=BLOCKED;

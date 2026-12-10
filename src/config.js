@@ -20,6 +20,7 @@ function config() {
   const provider=process.env.ASSISTANT_PROVIDER||'';
   if(provider&&!['ollama','claude','demo'].includes(provider))throw new Error('ASSISTANT_PROVIDER deve ser ollama, claude ou demo.');
   const local=provider==='ollama';
+  if(!['off','hardware'].includes(process.env.RESERVOIR_MONITOR_MODE||'off'))throw new Error('RESERVOIR_MONITOR_MODE deve ser off ou hardware.');
   const flows=[1,2,3].map(i=>{const raw=process.env['FLOW_PUMP_'+i+'_L_MIN'];if(!raw)return null;const v=Number(raw);if(!Number.isFinite(v)||v<=0||v>1000)throw new Error('Vazão inválida.');return v;});
   return {
     assistant:{provider,ollamaBaseUrl:local?require('./assistant/ollama').localBase(process.env.OLLAMA_BASE_URL||'http://127.0.0.1:11434'):undefined,ollamaModel:process.env.OLLAMA_MODEL||'',ollamaNumCtx:number('OLLAMA_NUM_CTX',4096,2048,4096),ollamaNumPredict:number('OLLAMA_NUM_PREDICT',256,32,384),demo:process.env.ASSISTANT_DEMO==='true',key:process.env.ANTHROPIC_API_KEY||'',model:process.env.ANTHROPIC_MODEL||'',
@@ -29,6 +30,8 @@ function config() {
       knowledgeDir:path.resolve('knowledge')},
     dataStaleMs:number('DATA_STALE_SECONDS',5,1,300)*1000,
     serialReconnectMs:number('SERIAL_RECONNECT_MS',3000,100,60000),serialPath:process.env.SERIAL_PORT||'auto',
+    hardwareProfileFile:path.resolve(process.env.OPERATIONAL_HARDWARE_PROFILE||'.data/operational-hardware.json'),
+    reservoirMonitorMode:process.env.RESERVOIR_MONITOR_MODE||'off',observerProfileFile:path.resolve(process.env.OBSERVER_PROFILE_FILE||'.data/observer-hardware.json'),
     scheduleTimeZone:timeZone,scheduleJournalDir:path.resolve(process.env.SCHEDULE_JOURNAL_DIR||'.data/schedule-occurrences'),
     settingsFile:path.resolve(process.env.SETTINGS_FILE||'.data/device-settings.json'),flows,
     weatherOffline:process.env.WEATHER_OFFLINE!=='false',weatherCacheMs:number('WEATHER_CACHE_SECONDS',600,1,86400)*1000,

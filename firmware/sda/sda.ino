@@ -5,6 +5,9 @@
 #include <avr/interrupt.h>
 #include <avr/wdt.h>
 #include <util/atomic.h>
+#ifdef HYDRA_DUAL_ULTRASONIC
+#include "OperationalUltrasonic.h"
+#endif
 
 // Desarma watchdog herdado de reset antes de inicializar RAM e periféricos.
 void disableInheritedWatchdog() __attribute__((naked,section(".init3")));
@@ -13,7 +16,11 @@ static_assert(Config::DHT_PIN==11&&Config::ECHO_PIN==15&&Config::TRIG_PIN==16&&C
 Sda::Control control;
 Sda::Input sensors;
 Sda::Debounced floats[5];
+#ifdef HYDRA_DUAL_ULTRASONIC
+OperationalUltrasonic ultrasonic;
+#else
 Sda::Median ultrasonic;
+#endif
 uint16_t soilDry=Config::SOIL_DRY_RAW,soilWet=Config::SOIL_WET_RAW;
 bool adcPending=false,soilRawAvailable=false;uint16_t soilRaw=0;
 uint16_t soilReadings[Config::SOIL_SAMPLES]={0};uint8_t soilIndex=0,soilCount=0;
@@ -30,14 +37,21 @@ uint8_t triggerPhase=0;uint32_t triggerAt=0,echoRequestedAt=0,dhtStartedAt=0;
 bool waitingEcho=false,dhtStarting=false;
 
 ISR(PCINT1_vect){
+#ifdef HYDRA_DUAL_ULTRASONIC
+ ultrasonic.edgeISR();
+#else
  const uint8_t port=PINC,changed=port^oldPortC;oldPortC=port;
  if(changed&_BV(PC1)){
   const uint32_t now=micros();
   if(port&_BV(PC1))echoRise=now;
   else {echoPulse=now-echoRise;echoReady=true;}
  }
+#endif
 }
 ISR(PCINT0_vect){
+#ifdef HYDRA_DUAL_ULTRASONIC
+ ultrasonic.edgeISR();
+#endif
  const uint8_t port=PINB,changed=port^oldPortB;oldPortB=port;const uint32_t now=micros();
  if((changed&_BV(PB3))&&dhtPhase){
   const bool high=port&_BV(PB3);const uint32_t duration=now-dhtEdge;dhtEdge=now;
@@ -52,15 +66,23 @@ ISR(PCINT0_vect){
   }
  }
 }
+#ifdef HYDRA_DUAL_ULTRASONIC
+ISR(PCINT2_vect){ultrasonic.edgeISR();}
+#endif
 void applyRelays(){
  // Primeiro desliga saídas; depois liga as autorizadas pela máquina de estados.
- for(uint8_t i=0;i<3;i++)if(!control.pumps[i])digitalWrite(Config::RELAY_PINS[i],Config::RELAY_OFF);
- for(uint8_t i=0;i<3;i++)if(control.pumps[i])digitalWrite(Config::RELAY_PINS[i],Config::RELAY_ON);
+ for(uint8_t i=0;i<3;i++)if(Config::PUMP_OUTPUT_ENABLED[i]&&!control.pumps[i])digitalWrite(Config::RELAY_PINS[i],Config::RELAY_OFF);
+ for(uint8_t i=0;i<3;i++)if(Config::PUMP_OUTPUT_ENABLED[i]&&control.pumps[i])digitalWrite(Config::RELAY_PINS[i],Config::RELAY_ON);
 }
 void queue(const char* data){if(Wire::frame(tx,sizeof(tx),seq++,data)){txLength=strlen(tx);txAt=0;}}
 void flushTx(){if(txAt<txLength){int available=Serial.availableForWrite();uint16_t n=txLength-txAt;if(n>16)n=16;if(n>available)n=available;if(n)txAt+=Serial.write((const uint8_t*)tx+txAt,n);}}
 void updateFloats(uint32_t now){
  sensors.validFloats=0;
+#if defined(HYDRA_PHYSICAL_PROFILE) || defined(HYDRA_REAL_FLOATS_TEST)
+ // Duas boias não equivalem às cinco condições do contrato legado. Até definir
+ // funções/polaridades e a proteção da origem B01, nenhuma condição é fabricada.
+ sensors.floatAt=now;return;
+#endif
  for(uint8_t i=0;i<5;i++){floats[i].sample(digitalRead(Config::FLOAT_PINS[i])==Config::FLOAT_ACTIVE_LEVEL[i],now);sensors.floats[i]=floats[i].value;if(floats[i].valid)sensors.validFloats|=1<<i;}
  sensors.floatAt=now;
 }
@@ -94,6 +116,11 @@ void updateDht(uint32_t now,uint32_t us){
  if(sensors.dhtValid&&Sda::elapsed(now,sensors.dhtAt)>Config::DHT_STALE_MS)sensors.dhtValid=false;
 }
 void updateUltrasonic(uint32_t now,uint32_t us){
+#ifdef HYDRA_DUAL_ULTRASONIC
+ ultrasonic.tick(us);const uint16_t mm=ultrasonic.distance(1);
+ sensors.ultraValid=ultrasonic.valid(1)&&mm>=Config::BOX_FULL_MM&&mm<=Config::BOX_EMPTY_MM;
+ if(sensors.ultraValid){sensors.boxPercent=(Config::BOX_EMPTY_MM-mm)*100UL/(Config::BOX_EMPTY_MM-Config::BOX_FULL_MM);sensors.ultraAt=now;}
+#else
  if(!triggerPhase&&!waitingEcho&&Sda::elapsed(now,ultraAt)>=Config::ULTRA_SAMPLE_MS){ultraAt=now;digitalWrite(Config::TRIG_PIN,LOW);triggerPhase=1;triggerAt=us;}
  if(triggerPhase==1&&Sda::elapsed(us,triggerAt)>=2){digitalWrite(Config::TRIG_PIN,HIGH);triggerPhase=2;triggerAt=us;}
  else if(triggerPhase==2&&Sda::elapsed(us,triggerAt)>=10){
@@ -105,6 +132,7 @@ void updateUltrasonic(uint32_t now,uint32_t us){
  if(waitingEcho&&ready){waitingEcho=false;ultrasonic.add(pulse,now);sensors.ultraValid=ultrasonic.valid;if(ultrasonic.valid){sensors.boxPercent=ultrasonic.percent();sensors.ultraAt=now;}}
  if(waitingEcho&&Sda::elapsed(us,echoRequestedAt)>Config::ULTRA_TIMEOUT_US){waitingEcho=false;ultrasonic.invalid();sensors.ultraValid=false;}
  if(sensors.ultraValid&&Sda::elapsed(now,sensors.ultraAt)>Config::ULTRA_STALE_MS)sensors.ultraValid=false;
+#endif
 }
 void buzzer(uint32_t now){
  uint8_t pulses=0;
@@ -157,25 +185,45 @@ void readSerial(){
  }
 }
 void telemetry(uint32_t now){
- char* data=tx+44;char soil[5],raw[5],temp[9],air[9],box[5],f[5][6];
+ char* data=tx+44;char soil[5],raw[5],temp[9],air[9],box[5],distance[6],wellDistance[6],f[5][6];
+#ifdef HYDRA_DUAL_ULTRASONIC
+ if(ultrasonic.valid(0))snprintf(wellDistance,sizeof(wellDistance),"%u",ultrasonic.distance(0));else strcpy(wellDistance,"null");
+ if(ultrasonic.valid(1))snprintf(distance,sizeof(distance),"%u",ultrasonic.distance(1));else strcpy(distance,"null");
+#else
+ strcpy(wellDistance,"null");
+ if(sensors.ultraValid)snprintf(distance,sizeof(distance),"%u",ultrasonic.distance());else strcpy(distance,"null");
+#endif
  if(soilRawAvailable)snprintf(raw,sizeof(raw),"%u",soilRaw);else strcpy(raw,"null");
  if(sensors.soilValid)snprintf(soil,sizeof(soil),"%u",sensors.soil);else strcpy(soil,"null");
  if(sensors.dhtValid){snprintf(temp,sizeof(temp),"%d.%u",temperature10/10,temperature10%10);snprintf(air,sizeof(air),"%u.%u",air10/10,air10%10);}else {strcpy(temp,"null");strcpy(air,"null");}
  if(sensors.ultraValid)snprintf(box,sizeof(box),"%u",sensors.boxPercent);else strcpy(box,"null");
  for(uint8_t i=0;i<5;i++)strcpy(f[i],!(sensors.validFloats&(1<<i))?"null":sensors.floats[i]?"true":"false");
  SD_PRINTF(data,sizeof(tx)-44,"{\"type\":\"state\",\"solo\":%s,\"solo_bruto\":%s,\"temperatura\":%s,\"umidade_ar\":%s,\"caixa\":%s,\"boias\":[%s,%s,%s,%s,%s],\"pumps\":[%s,%s,%s],\"modo\":\"%s\",\"alertas\":%u}",soil,raw,temp,air,box,f[0],f[1],f[2],f[3],f[4],control.pumps[0]?"true":"false",control.pumps[1]?"true":"false",control.pumps[2]?"true":"false",control.mode==Sda::AUTO?"AUTO":"MANUAL",control.alerts);
+ // Distância bruta adicional, sem trocar o percentual legado usado nas travas.
+ const size_t length=strlen(data);if(length+40<sizeof(tx)-44){data[length-1]=0;snprintf(data+length-1,sizeof(tx)-44-length+1,",\"caixa_mm\":%s,\"poco_mm\":%s}",distance,wellDistance);}
  queue(data);telemetryAt=now;
 }
 void setup(){
  // Define nível inativo ANTES de transformar os pinos em saídas.
- for(uint8_t i=0;i<3;i++){digitalWrite(Config::RELAY_PINS[i],Config::RELAY_OFF);pinMode(Config::RELAY_PINS[i],OUTPUT);}
+ for(uint8_t i=0;i<3;i++)if(Config::PUMP_OUTPUT_ENABLED[i]){digitalWrite(Config::RELAY_PINS[i],Config::RELAY_OFF);pinMode(Config::RELAY_PINS[i],OUTPUT);}
  for(uint8_t i=0;i<5;i++)pinMode(Config::FLOAT_PINS[i],INPUT_PULLUP);
  digitalWrite(Config::BUZZER_PIN,LOW);pinMode(Config::BUZZER_PIN,OUTPUT);
+#ifdef HYDRA_DUAL_ULTRASONIC
+ ultrasonic.begin();pinMode(Config::DHT_PIN,INPUT_PULLUP);
+#else
  digitalWrite(Config::TRIG_PIN,LOW);pinMode(Config::TRIG_PIN,OUTPUT);pinMode(Config::ECHO_PIN,INPUT);pinMode(Config::DHT_PIN,INPUT_PULLUP);
+#endif
  oldPortB=PINB;oldPortC=PINC;PCMSK0|=_BV(PCINT3);PCMSK1|=_BV(PCINT9);PCICR|=_BV(PCIE0)|_BV(PCIE1);
  ADMUX=_BV(REFS0);ADCSRA=_BV(ADEN)|_BV(ADPS2)|_BV(ADPS1)|_BV(ADPS0);DIDR0|=_BV(ADC0D);
  wdt_enable(Config::WATCHDOG_PRESCALER);
- Serial.begin(Config::BAUD);queue("{\"type\":\"boot\"}");
+ Serial.begin(Config::BAUD);
+#ifdef HYDRA_PHYSICAL_PROFILE
+ queue("{\"type\":\"boot\",\"manualSafe\":true,\"profile\":\"UNO_3P_2F_DUAL\",\"physicalFloatCount\":2}");
+#elif defined(HYDRA_REAL_FLOATS_TEST)
+ queue("{\"type\":\"boot\",\"manualSafe\":true,\"physicalFloatCount\":2}");
+#else
+ queue("{\"type\":\"boot\",\"manualSafe\":true}");
+#endif
 }
 void loop(){
  const uint32_t now=millis(),us=micros();

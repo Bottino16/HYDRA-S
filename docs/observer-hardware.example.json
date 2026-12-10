@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "approved": false,
+  "source": "HARDWARE",
+  "build": "MON-HW-7",
+  "deviceId": null,
+  "sensorIds": [null, null],
+  "pins": {"pocoTrig": null, "pocoEcho": null, "caixaTrig": null, "caixaEcho": null},
+  "sensorVariantVerified": false,
+  "pinMapApproved": false,
+  "powerLoadsIsolated": false,
+  "eepromLayoutApproved": false,
+  "maxTransportDelayMs": null,
+  "maxClockDriftPpm": null,
+  "calibrationReview": {
+    "poco": {"configurationDigest": null, "installationVerified": false, "minimumRangeVerified": false},
+    "caixa": {"configurationDigest": null, "installationVerified": false, "minimumRangeVerified": false}
+  }
+}
