@@ -6,12 +6,19 @@ function validPumps(pumps){return Array.isArray(pumps)&&pumps.length===3&&pumps.
 function validate(data){
  if(!data||typeof data!=='object'||Array.isArray(data))throw new Error('Dados inválidos.');
  if(data.type==='boot')return;
+ if(['diagnostic','diagnostic_ack'].includes(data.type)){
+  if(data.readOnly!==true||data.modo!=='MANUAL')throw Error('Diagnóstico sem isolamento.');
+  if(data.type==='diagnostic_ack'){if(!Number.isInteger(data.cmd)||data.cmd<0||data.cmd>0xffffffff||typeof data.ok!=='boolean'||!Number.isInteger(data.code)||data.code<0||data.code>12)throw Error('ACK diagnóstico inválido.');return;}
+  for(const field of ['poco_mm','caixa_mm'])if(!nullable(data[field],20,4000)||data[field]!==null&&!Number.isInteger(data[field]))throw Error('Distância diagnóstica inválida.');
+  if(!nullable(data.solo_bruto,0,1023)||data.solo_bruto!==null&&!Number.isInteger(data.solo_bruto)||!nullable(data.temperatura,0,60)||!nullable(data.umidade_ar,0,100)||!Array.isArray(data.boias_max)||data.boias_max.length!==2||data.boias_max.some(x=>x!==null&&typeof x!=='boolean')||!Number.isInteger(data.alertas)||data.alertas<0||data.alertas>511)throw Error('Sensores diagnósticos inválidos.');return;
+ }
  if(data.type==='ack'){
   if(!Number.isInteger(data.cmd)||data.cmd<0||data.cmd>0xffffffff||typeof data.ok!=='boolean'||!Number.isInteger(data.code)||data.code<0||data.code>12||!validPumps(data.pumps)||!['AUTO','MANUAL'].includes(data.modo))throw new Error('ACK inválido.');return;
  }
  if(data.type!=='state'||!nullable(data.solo,0,100)||!nullable(data.temperatura,0,60)||!nullable(data.umidade_ar,0,100)||!nullable(data.caixa,0,100)||!Array.isArray(data.boias)||data.boias.length!==5||data.boias.some(v=>v!==null&&typeof v!=='boolean')||!validPumps(data.pumps)||!['AUTO','MANUAL'].includes(data.modo)||!Number.isInteger(data.alertas)||data.alertas<0||data.alertas>511)throw new Error('Estado inválido.');
  if(data.solo_bruto!==undefined&&(!nullable(data.solo_bruto,0,1023)||(data.solo_bruto!==null&&!Number.isInteger(data.solo_bruto))))throw new Error('Leitura bruta inválida.');
  for(const name of ['rio','poco'])if(data[name]!==undefined&&!nullable(data[name],0,100))throw new Error('Nível inválido.');
+ if(data.boias_max!==undefined&&(!Array.isArray(data.boias_max)||data.boias_max.length!==2||data.boias_max.some(x=>x!==null&&typeof x!=='boolean')))throw new Error('Boias máximas inválidas.');
  if(data.caixa_mm!==undefined&&(!nullable(data.caixa_mm,20,4000)||(data.caixa_mm!==null&&!Number.isInteger(data.caixa_mm))))throw new Error('Distância da Caixa inválida.');
  if(data.poco_mm!==undefined&&(!nullable(data.poco_mm,20,4000)||(data.poco_mm!==null&&!Number.isInteger(data.poco_mm))))throw new Error('Distância do Poço inválida.');
 }

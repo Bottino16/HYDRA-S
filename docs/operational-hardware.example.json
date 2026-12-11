@@ -1,16 +1,70 @@
 {
-  "schema": 2,
+  "schema": 3,
   "approved": false,
+  "testOnly": false,
   "board": "UNO_ATMEGA328P",
-  "build": "UNO_3P_2F_DUAL",
+  "build": "UNO_3P_2F_INTEGRATED",
   "pinsReviewed": false,
   "electricalReviewed": false,
   "sensorsReviewed": false,
-  "pumpOutputs": [true, true, true],
-  "floatCount": 2,
-  "floatRoles": [null, null],
-  "floatActiveLevels": [null, null],
+  "ultrasonicDisconnectReviewed": false,
+  "bootResetReviewed": false,
+  "relayActiveLow": true,
+  "baudRate": 9600,
+  "pumpOutputs": [
+    false,
+    false,
+    false
+  ],
+  "floatRoles": [
+    "max",
+    "max"
+  ],
+  "floatActiveLevels": [
+    0,
+    0
+  ],
   "sourceB01Protection": null,
-  "pinMap": {"floats": [null,null], "relays": [7,5,4], "buzzer": 6, "dht": 11, "soil": 14, "boxTrig": 16, "boxEcho": 15, "pocoTrig": null, "pocoEcho": null},
-  "reservoirConfigSha256": null
+  "pinMap": {
+    "floats": [
+      2,
+      3
+    ],
+    "relays": [
+      10,
+      12,
+      11
+    ],
+    "buzzer": null,
+    "dht": 9,
+    "soil": 14,
+    "boxTrig": 6,
+    "boxEcho": 7,
+    "pocoTrig": 4,
+    "pocoEcho": 5
+  },
+  "reservoirConfigSha256": null,
+  "reservoirs": {
+    "poco": {
+      "fullMm": null,
+      "emptyMm": null,
+      "minMm": null,
+      "maxMm": null,
+      "minimumPercent": null,
+      "reviewed": false
+    },
+    "caixa": {
+      "fullMm": null,
+      "emptyMm": null,
+      "minMm": null,
+      "maxMm": null,
+      "minimumPercent": null,
+      "reviewed": false
+    }
+  },
+  "soil": {
+    "dryRaw": null,
+    "wetRaw": null,
+    "reviewed": false
+  }
 }

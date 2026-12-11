@@ -8,17 +8,21 @@ const {SettingsService}=require('./settings');
 const {createLogger}=require('../logger');
 const {loadProfile,validateProfile,BUILD}=require('./operational-hardware');
 function createDeviceService(io,store,cfg,options={}){
+ if(cfg.physicalDiagnostic)return require('./physical-diagnostic-service').createPhysicalDiagnosticService(io,store,cfg,options);
  const logger=options.logger||createLogger();
  const settings=options.settings||new SettingsService({file:cfg.settingsFile,flows:cfg.flows});
  const hardwareProfile=cfg.simulate?null:options.hardwareProfile?validateProfile(options.hardwareProfile):loadProfile(cfg.hardwareProfileFile);
- const physicalReady=()=>!!hardwareProfile&&link.manualSafe===true&&link.physicalProfile===hardwareProfile.build;
+ const integrated=hardwareProfile?.schema===3;
+ if(hardwareProfile?.isolatedOutputTest&&(cfg.ngrok||cfg.host!=='127.0.0.1'))throw Error('Teste de saídas isoladas exige acesso exclusivamente local.');
+ const identityReady=()=>!!hardwareProfile&&link.manualSafe===true&&!link.testOnly&&link.physicalProfile===hardwareProfile.build&&(!integrated||link.baudRate===hardwareProfile.baudRate&&link.hardwareConfigHash===require('./integrated-hardware').profileHash(hardwareProfile));
+ const physicalReady=(id)=>identityReady()&&(!integrated||hardwareProfile.isolatedOutputTest||id===undefined||require('./integrated-hardware').monitorMatches(hardwareProfile,options.reservoirMonitor,id));
  let demo,transport,history=[],lastSaved=0,lastAlert=null,lastConnectivity=null,thresholds='',generation=0;
- let effectiveThresholds={dry:limits.dry,wet:limits.wet};
+ let effectiveThresholds={dry:limits.dry,wet:limits.wet},scheduledReturn=null;
  let recoveryPending=true,recovering=null;
  let heartbeatBusy=false,housekeepingBusy=false,closed=false,paused=false;
  let previous=[null,null,null],active=[null,null,null],contexts=[null,null,null];
  let operations=store.recoverActions(),controls=[],controlBusy=false,controlEpoch=0,emergency=false,autoAuthorized=false;
- const link=new DeviceLink(line=>transport.write(line),{staleMs:cfg.dataStaleMs||5000});
+ const link=new DeviceLink(line=>transport.write(line),{staleMs:cfg.dataStaleMs||5000,heartbeatQuietMs:integrated?250:0});
  const ready=operations;
  async function event(tipo,severidade,mensagem){
   const row=await store.event({tipo,severidade,mensagem,simulado:cfg.simulate});
@@ -26,7 +30,11 @@ function createDeviceService(io,store,cfg,options={}){
  }
  const source=()=>cfg.simulate?'SIMULAÇÃO':'HARDWARE';
  function snapshot(){const result={...link.snapshot(),simulate:cfg.simulate,source:source(),limites:limits,limiaresOperacionais:{...effectiveThresholds},dataStaleMs:link.staleMs,emergency,manualPolicy:true,operacaoPreparada:!recoveryPending,firmwareManualCompativel:cfg.simulate||physicalReady(),hardwareProfileApproved:!!hardwareProfile,hardwareCalibrationHash:hardwareProfile?.reservoirConfigSha256??null,physicalFloatCount:cfg.simulate?5:link.physicalFloatCount??2,pumpSources:cfg.simulate?['SIMULATION','SIMULATION','SIMULATION']:[0,1,2].map(i=>hardwareProfile?.pumpOutputs[i]===false?'ILLUSTRATIVE_SIMULATION':'HARDWARE'),...(!cfg.simulate&&!hardwareProfile?{connectionIssue:'Perfil físico bloqueado; aprovação técnica pendente.'}:{}),...(demo?{demo:demo.snapshot()}:{} )};
-  if(!cfg.simulate){const monitored=options.reservoirMonitor?.snapshot(result);result.rio=null;result.poco=monitored?.reservoirs.poco.percent??null;result.caixa=monitored?.reservoirs.caixa.percent??null;}
+  if(!cfg.simulate){if(!physicalReady()){result.connected=false;result.pumps=[null,null,null];result.modo=null;result.connectionIssue='Firmware/configuração física não confirmados; comandos bloqueados.';}result.boiasMax=result.physicalFloatCount===2?(result.boias_max??[result.boias?.[2]??null,result.boias?.[4]??null]):undefined;if(integrated)result.pumpSources=hardwareProfile.pumpOutputs.map(on=>on?'HARDWARE':'DISABLED');const monitored=options.reservoirMonitor?.snapshot(result);result.rio=null;result.poco=monitored?.reservoirs.poco.percent??null;result.caixa=monitored?.reservoirs.caixa.percent??null;}
+  if(cfg.simulate&&result.modo==='MANUAL')result.limites={...limits,max:3,gap:0,off:[0,0,0]};
+  result.manualSimulationFree=cfg.simulate&&result.modo==='MANUAL'&&transport instanceof SimulatedBoard&&!transport.control.manualSimulationFinite;
+  result.isolatedOutputTest=hardwareProfile?.isolatedOutputTest===true;
+  if(result.isolatedOutputTest)result.limites={...limits,max:1,cycles:[15000,15000,15000]};
   return result;
  }
  function queueOperation(fn){operations=operations.then(fn).catch(()=>{logger.error('persistencia_operacional');});return operations;}
@@ -43,6 +51,10 @@ function createDeviceService(io,store,cfg,options={}){
     active[i]=await store.startAction({bomba:i+1,origem:ctx.origin||'auto',userId:ctx.userId??null,profileId:ctx.profileId??null,reservation:ctx.reservation??null,simulate:cfg.simulate,flow:settings.get().vazoes_l_min[i]});
     await event('bomba_ligada','info','Saída da bomba '+(i+1)+' confirmada pelo controlador.');
    }else if(!state.pumps[i]&&previous[i]===true){
+    if(i===2&&contexts[i]?.origin==='agendada'&&scheduledReturn){
+     scheduledReturn.completed=!!(state.alertas&64)&&!(state.alertas&47);
+     if(!scheduledReturn.completed)scheduledReturn=null;
+    }
     if(active[i])await store.finishAction(active[i]);active[i]=null;contexts[i]=null;
     await event('bomba_desligada','info','Saída da bomba '+(i+1)+' desligada; volume permanece ESTIMATIVA.');
    }
@@ -68,21 +80,22 @@ function createDeviceService(io,store,cfg,options={}){
  link.on('boot',()=>{thresholds='';effectiveThresholds={dry:limits.dry,wet:limits.wet};generation++;autoAuthorized=false;recoveryPending=true;cancelControls('Controlador reiniciado; pedidos descartados.',503);queueOperation(()=>event('controlador_reiniciado','aviso','Controlador reiniciado; MANUAL será reconciliado sem reenviar comandos antigos.'));});
  const receive=line=>{if(!paused)link.receive(line);};
  if(!cfg.simulate&&(!hardwareProfile||cfg.reservoirMonitorMode==='hardware'||!/^COM[1-9][0-9]{0,3}$/i.test(cfg.serialPath||''))){transport={write(){throw Object.assign(new Error('Perfil físico/porta explícita pendente; controlador indisponível.'),{status:503});},close(){}};}
- else transport=options.transportFactory?options.transportFactory(receive,message=>link.reset(message)):(cfg.simulate?new SimulatedBoard(receive):new SerialTransport(receive,message=>link.reset(message),{path:cfg.serialPath,reconnectMs:cfg.serialReconnectMs||3000}));
- function cancelControls(reason,status=409){controlEpoch++;for(const job of controls)job.reject(Object.assign(new Error(reason),{status}));controls=[];link.cancelWaiting(data=>data.cmd!=='heartbeat',reason,status);}
+ else transport=options.transportFactory?options.transportFactory(receive,message=>link.reset(message)):(cfg.simulate?new SimulatedBoard(receive):new SerialTransport(receive,message=>link.reset(message),{path:cfg.serialPath,reconnectMs:cfg.serialReconnectMs||3000,baudRate:hardwareProfile?.baudRate||9600}));
+ function cancelControls(reason,status=409){scheduledReturn=null;controlEpoch++;for(const job of controls)job.reject(Object.assign(new Error(reason),{status}));controls=[];link.cancelWaiting(data=>data.cmd!=='heartbeat',reason,status);}
  async function flushControls(){if(controlBusy||!controls.length)return;const job=controls.shift();controlBusy=true;try{if(closed||job.generation!==generation)throw Object.assign(new Error('Conexão mudou antes do comando; solicite novamente.'),{status:503});job.resolve(await job.fn());}catch(error){job.reject(error);}finally{controlBusy=false;void flushControls();}}
  function serialize(fn,{priority=false}={}){return new Promise((resolve,reject)=>{const job={fn,resolve,reject,generation};if(priority)controls.unshift(job);else controls.push(job);void flushControls();});}
  function checkEpoch(epoch){if(epoch!==controlEpoch)throw Object.assign(new Error('Solicitação substituída por parada, troca de modo ou perda de conexão; não será reenviada.'),{status:snapshot().connected?409:503});}
- async function rawCommand(data,options){if(!snapshot().connected)throw Object.assign(new Error('Arduino desconectado ou sem dados recentes. Comando bloqueado.'),{status:503});if(!cfg.simulate&&!physicalReady())throw Object.assign(new Error('Firmware/perfil operacional incompatível; atualização e validação supervisionadas pendentes.'),{status:503});const ack=await link.command(data,options);
-  if(data.cmd==='setMode'&&(ack.modo!==data.mode||data.mode==='MANUAL'&&ack.pumps.some(Boolean))||data.cmd==='pump'&&!data.on&&ack.pumps[data.id-1]!==false){link.reset('ACK incompatível com o estado solicitado.');throw Object.assign(new Error('Estado solicitado não confirmado; confira a comunicação.'),{status:503});}
+ async function rawCommand(data,sendOptions){const safeStop=data.cmd==='pump'&&!data.on||data.cmd==='setMode'&&data.mode==='MANUAL';const stoppingKnownHardware=!cfg.simulate&&safeStop&&identityReady()&&link.snapshot().connected;if(!snapshot().connected&&!stoppingKnownHardware)throw Object.assign(new Error('Arduino desconectado ou sem dados recentes. Comando bloqueado.'),{status:503});if(!cfg.simulate&&!physicalReady(data.cmd==='pump'&&data.on?data.id:undefined)&&!stoppingKnownHardware)throw Object.assign(new Error(data.cmd==='pump'?'B0'+data.id+': calibração necessária ou identidade física não confirmada.':'Firmware/perfil operacional incompatível; validação pendente.'),{status:503});if(!cfg.simulate&&integrated&&data.cmd==='setMode'&&data.mode==='AUTO'&&!require('./integrated-hardware').monitorMatches(hardwareProfile,options.reservoirMonitor))throw Object.assign(new Error('AUTO: calibrações das saídas habilitadas não confirmadas.'),{status:409});const ack=await link.command(data,sendOptions);
+  if(data.cmd==='setMode'&&(ack.modo!==data.mode||data.mode==='MANUAL'&&ack.pumps.some(Boolean))||data.cmd==='pump'&&(!data.on&&ack.pumps[data.id-1]!==false||integrated&&data.on&&ack.pumps[data.id-1]!==true)){link.reset('ACK incompatível com o estado solicitado.');throw Object.assign(new Error('Estado solicitado não confirmado; confira a comunicação.'),{status:503});}
   if(data.cmd==='setThresholds')effectiveThresholds={dry:data.dry,wet:data.wet};return ack;}
  async function recoverManual(){
   if(!recoveryPending)return;if(recovering)return recovering;
+  if(cfg.simulate&&snapshot().modo==='MANUAL'&&transport instanceof SimulatedBoard&&!transport.control.manualSimulationFinite){recoveryPending=false;autoAuthorized=false;return;}
   const expected=generation;recovering=(async()=>{const ack=await rawCommand({cmd:'setMode',mode:'MANUAL'},{priority:true});if(expected!==generation)throw Object.assign(new Error('Conexão mudou durante reconciliação.'),{status:503});if(ack.modo!=='MANUAL'||ack.pumps.some(Boolean))throw Object.assign(new Error('MANUAL sem desligamento global confirmado.'),{status:503});recoveryPending=false;autoAuthorized=false;})();
   try{await recovering;}finally{recovering=null;}
  }
  async function cancelPending(reason){for(let i=0;i<3;i++)if(contexts[i]&&!active[i]){if(contexts[i].reservation)await store.finishAction(contexts[i].reservation,{status:'bloqueada',reason});contexts[i]=null;}}
- async function command(data,context={}){if(demo?.active)throw Object.assign(new Error('Encerre a demonstração antes de trocar o modo ou configurar o controlador.'),{status:409});
+ async function command(data,context={}){if(demo?.active){if(data.cmd==='setMode'&&data.mode==='MANUAL')await demo.action('stop',context.userId);else throw Object.assign(new Error('Encerre a demonstração antes de trocar o modo ou configurar o controlador.'),{status:409});}
   const modeChange=data.cmd==='setMode';if(modeChange){cancelControls('Troca explícita de modo substituiu pedidos pendentes.');autoAuthorized=false;}
   const epoch=controlEpoch;return serialize(async()=>{
   checkEpoch(epoch);
@@ -104,9 +117,12 @@ function createDeviceService(io,store,cfg,options={}){
   catch(error){if(!active[id-1])contexts[id-1]=null;await event('comando_bloqueado','aviso',error.message);throw error;}
  }
  async function pumpId(id,on,ms=0,context={}){
-  if(!cfg.simulate&&id===1&&hardwareProfile?.pumpOutputs[0]===false)throw Object.assign(new Error('Perfil legado de duas bombas: B01 sem saída física.'),{status:409});
+  if(on&&hardwareProfile?.isolatedOutputTest&&ms>15000)throw Object.assign(new Error('Ensaio de saídas isoladas: máximo de 15 segundos por saída.'),{status:400});
+  if(cfg.simulate&&typeof ms==='number'&&Number.isFinite(ms)&&ms>=0)ms=0;
+  if(!cfg.simulate&&on&&hardwareProfile?.pumpOutputs[id-1]===false)throw Object.assign(new Error('Saída B0'+id+' bloqueada no perfil físico; proteção/revisão pendente.'),{status:409});
   if(!Number.isInteger(id)||id<1||id>3||typeof on!=='boolean'||!Number.isInteger(ms)||ms<0||ms>limits.cycles[id-1])throw Object.assign(new Error('Bomba ou duração inválida (respeite o máximo por ciclo).'),{status:400});
-  if(demo?.active&&context.origin!=='demonstracao'){if(on)throw Object.assign(new Error('Encerre a demonstração antes de enviar outro acionamento.'),{status:409});await demo.action('stop',context.userId);}
+  if(demo?.active&&context.origin!=='demonstracao')await demo.action('stop',context.userId);
+  scheduledReturn=null;
   if(context.origin!=='demonstracao')autoAuthorized=false;
   if(!on){cancelControls('Parada manual prioritária cancelou pedidos pendentes.');autoAuthorized=false;await cancelPending('Parada manual cancelou pedidos em espera.');}
   const epoch=controlEpoch;return serialize(()=>startPump(id,on,ms,{origin:'manual',...context},epoch),{priority:!on});
@@ -122,10 +138,11 @@ function createDeviceService(io,store,cfg,options={}){
    if(emergency||!autoAuthorized||snapshot().modo!=='AUTO')throw Object.assign(new Error('Agendamento bloqueado: automação suspensa em MANUAL; retomada exclusiva do MASTER.'),{status:409});
    if(demo?.active)throw Object.assign(new Error('Demonstração simulada em execução; agendamento bloqueado.'),{status:409});
    if(contexts[2]||snapshot().pumps[2])throw Object.assign(new Error('Outra irrigação já ocupa a bomba.'),{status:409});
-   const epoch=controlEpoch;await prepareManual();checkEpoch(epoch);const dry=Number(profile.limite_umidade),wet=Math.min(100,dry+15);
+   const epoch=controlEpoch,returnThresholds={...effectiveThresholds};await prepareManual();checkEpoch(epoch);const dry=Number(profile.limite_umidade),wet=Math.min(100,dry+15);
    await rawCommand({cmd:'setThresholds',dry,wet});thresholds=dry+':'+wet;
    // Uma atualização de sensor entre reserva e comando continua sujeita ao firmware.
-   checkEpoch(epoch);return startPump(3,true,row.duracao*60000,{origin:'agendada',userId,profileId:profile.id,reservation},epoch);
+   checkEpoch(epoch);const ack=await startPump(3,true,row.duracao*60000,{origin:'agendada',userId,profileId:profile.id,reservation},epoch);
+   checkEpoch(epoch);scheduledReturn={epoch,generation,thresholds:returnThresholds,completed:false};return ack;
   })};
  const scheduler=new Scheduler({store,device,simulate:cfg.simulate,timeZone:cfg.scheduleTimeZone,event});
  function initial(socket,userId){socket.emit('config_atual',store.schedule(userId));socket.emit('historico_grafico',history);socket.emit('estado_sistema',snapshot());socket.emit('status_bomba',snapshot().pumps[2]);socket.emit('system_status',{simulate:cfg.simulate,...store.status()});}
@@ -133,7 +150,16 @@ function createDeviceService(io,store,cfg,options={}){
  async function tick(){
   if(housekeepingBusy||closed)return;housekeepingBusy=true;
   try{
-   await ready;broadcast();io.emit('system_status',{simulate:cfg.simulate,...store.status()});
+   await ready;broadcast();await operations;io.emit('system_status',{simulate:cfg.simulate,...store.status()});
+   if(scheduledReturn?.completed){const completed=scheduledReturn;
+    await serialize(async()=>{checkEpoch(completed.epoch);const current=snapshot();
+     if(scheduledReturn!==completed||completed.generation!==generation||emergency||recoveryPending||!current.connected||current.modo!=='MANUAL'||current.pumps.some(Boolean)||current.alertas&47)return;
+     await rawCommand({cmd:'setThresholds',...completed.thresholds});checkEpoch(completed.epoch);
+     if(scheduledReturn!==completed)return;
+     await rawCommand({cmd:'setMode',mode:'AUTO'});checkEpoch(completed.epoch);autoAuthorized=true;thresholds=completed.thresholds.dry+':'+completed.thresholds.wet;
+     await event('agendamento_auto_restaurado','info','Ciclo programado encerrado pelo controlador; AUTO previamente autorizado restaurado.');
+    });if(scheduledReturn===completed)scheduledReturn=null;
+   }
    const state=snapshot();if(!state.connected){if(demo?.active)await demo.tick();return;}
    if(recoveryPending)await serialize(()=>recoverManual());
    const owner=store.users.find(u=>u.ativo&&u.nivel==='master');const profiles=owner?store.profiles.filter(p=>p.usuario_id===owner.id):[];

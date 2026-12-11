@@ -36,7 +36,7 @@ class ReservoirMonitoring {
       const valid = this.healthy && simulation && recent && typeof raw === 'number' && Number.isFinite(raw) && raw >= 0 && raw <= 100;
       if(!simulation){
         const distance=id==='caixa'?state.caixa_mm:state.poco_mm;
-        const received=recent&&state.firmwareManualCompativel===true&&Number.isInteger(distance)&&distance>=20&&distance<=4000;
+        const received=recent&&(state.firmwareManualCompativel===true||state.diagnosticReadOnly===true)&&Number.isInteger(distance)&&distance>=20&&distance<=4000;
         const reviewed=this.healthy&&state.hardwareCalibrationHash===crypto.createHash('sha256').update(JSON.stringify(this.get())).digest('hex');
         const rangeReviewed=reviewed&&c.fullMm>=20&&c.emptyMm<=4000&&c.minMm>=20&&c.maxMm<=4000;
         const level=received&&rangeReviewed?convertDistance(distance,'mm',c):{valid:false,percent:null,litres:null,reason:!received?'DISCONNECTED_OR_STALE':'INSTALLATION_OR_CALIBRATION_PENDING'};

@@ -13,7 +13,7 @@
   const root=document.querySelector('#settings-section .settings-grid')||document.querySelector('#settings-section .section-content');
   const card=text('section',undefined,root,'settings-card settings-reservoirs');card.id='reservoir-settings';
   const heading=text('header',undefined,card,'settings-card-heading');text('span','≈',heading,'settings-icon');const title=text('div',undefined,heading);text('span','MONITORAMENTO COMPLEMENTAR',title,'hydra-eyebrow');text('h3','Monitoramento dos Reservatórios',title);text('p','Preferências visuais e calibração, sem alterar a automação.',title);
-  text('p','Rio: 50% SIMULADO e ilustrativo. B01 permanece lógica; não comprova disponibilidade de água física.',card,'settings-note');
+  text('p','Rio: 50% SIMULADO e ilustrativo. não comprova disponibilidade de água na origem da B01 física.',card,'settings-note');
   const status=text('p','Carregando configuração…',card,'settings-feedback');status.setAttribute('role','status');
   const connection=text('p','Monitoramento observador: desativado',card,'settings-note');connection.setAttribute('role','status');
   const serialDetails=text('details',undefined,card,'reservoir-serial');serialDetails.hidden=!master;text('summary','Conexão observadora · MASTER',serialDetails);
@@ -77,9 +77,10 @@
   function apply(){
    if(disposed||!window.document)return;
    const current=state(),now=Date.now();
-   const observer=dto?.observer,observing=observer?.selected===true;
+   const diagnostic=dto?.diagnosticReadOnly===true,observer=dto?.observer,observing=!diagnostic&&observer?.selected===true;
    const connectionText={DISCONNECTED:'desconectado',CONNECTING:'conectando',WAIT_IDENTITY:'aguardando identidade',WAIT_SAMPLES:'aguardando amostras',CONNECTED:'conectado',FAULT:'falha',COMMUNICATION_LOST:'comunicação perdida',CLOCK_UNCERTAIN:'tempo não confirmado'};
-   connection.textContent=dto?.operationalHardware?'Monitoramento e comandos pelo firmware operacional único. Rio ilustrativo; Poço/Caixa independentes e sujeitos à calibração revisada.':observing?'Monitoramento '+(dto.mode==='TEST'?'DE TESTE — sem leitura física':'físico observador')+': '+(connectionText[observer.connection]||'estado não confirmado')+(observer.profileReady?'':' · perfil físico bloqueado')+'. Comandos das bombas continuam em SIMULAÇÃO.':'Monitoramento observador desativado. Níveis atuais são SIMULAÇÃO.';
+   if(diagnostic){serialDetails.querySelector('summary').textContent='Conexão de diagnóstico físico · MASTER';serialDetails.querySelector('p').textContent='Somente leitura a 115200 baud. Exige firmware UNO_SENSOR_DIAG_V3, cargas isoladas e autorização técnica. Abrir a porta pode reiniciar a placa e pulsar D13 pelo bootloader. Não libera bombas.';}
+   connection.textContent=diagnostic?'Diagnóstico físico somente leitura: '+(connectionText[observer?.connection]||'estado não confirmado')+'. Bombas bloqueadas; Rio ilustrativo.':dto?.operationalHardware?'Monitoramento e comandos pelo firmware operacional único. Rio ilustrativo; Poço/Caixa independentes e sujeitos à calibração revisada.':observing?'Monitoramento '+(dto.mode==='TEST'?'DE TESTE — sem leitura física':'físico observador')+': '+(connectionText[observer.connection]||'estado não confirmado')+(observer.profileReady?'':' · perfil físico bloqueado')+'. Comandos das bombas continuam em SIMULAÇÃO.':'Monitoramento observador desativado. Níveis atuais são SIMULAÇÃO.';
    if(!connectionBusy){connect.disabled=!master||!observing||!observer?.profileReady||!['DISCONNECTED','FAULT','COMMUNICATION_LOST','CLOCK_UNCERTAIN'].includes(observer.connection);disconnect.disabled=!master||!observing;}
    tanks[0].value.textContent='50%';tanks[0].card.dataset.known='true';tanks[0].card.dataset.levelPercent='50';tanks[0].fill.style.height='50%';
    for(const [i,id]of ids.entries()){

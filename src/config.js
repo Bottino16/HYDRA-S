@@ -13,6 +13,12 @@ function config() {
   const secure = process.env.COOKIE_SECURE === 'true';
   if (production && !secure) throw new Error('Produção exige COOKIE_SECURE=true e HTTPS.');
   const origin = new URL(process.env.APP_ORIGIN || 'http://localhost:3000').origin;
+  const ngrok = process.env.HYDRA_NGROK === 'true';
+  const physicalDiagnostic=process.env.HYDRA_DIAGNOSTIC==='true';
+  if(physicalDiagnostic&&(process.env.SIMULATE!=='false'||process.env.HOST!=='127.0.0.1'||ngrok||(process.env.RESERVOIR_MONITOR_MODE||'off')!=='off'))throw Error('Diagnóstico físico exige SIMULATE=false, HOST=127.0.0.1, ngrok desativado e observador off.');
+  const diagnosticCalibrationHash=process.env.DIAGNOSTIC_CALIBRATION_SHA256||null;
+  if(diagnosticCalibrationHash&&!/^[a-f0-9]{64}$/.test(diagnosticCalibrationHash))throw Error('Hash de revisão da calibração inválido.');
+  if(ngrok && (process.env.SIMULATE!=='true'||process.env.HOST!=='127.0.0.1'||!secure||!origin.startsWith('https://')||(process.env.RESERVOIR_MONITOR_MODE||'off')!=='off'))throw new Error('ngrok exige SIMULATE=true, HOST=127.0.0.1, HTTPS, COOKIE_SECURE=true e observador off.');
   const mode = process.env.DB_MODE || 'mysql';
   if (!['mysql', 'memory'].includes(mode)) throw new Error('DB_MODE deve ser mysql ou memory.');
   const timeZone=process.env.SCHEDULE_TIMEZONE||'America/Fortaleza';
@@ -37,8 +43,8 @@ function config() {
     weatherOffline:process.env.WEATHER_OFFLINE!=='false',weatherCacheMs:number('WEATHER_CACHE_SECONDS',600,1,86400)*1000,
     weatherTimeoutMs:number('WEATHER_TIMEOUT_MS',2000,100,15000),weatherKey:process.env.OPENWEATHER_API_KEY||'',
     host: process.env.HOST || '127.0.0.1', port: number('PORT', 3000, 1, 65535), origin,
-    secret, secure, ttl: number('SESSION_TTL_MINUTES', 60, 1, 1440) * 60000,
-    simulate: process.env.SIMULATE !== 'false', dbMode: mode,
+    secret, secure, ngrok, ttl: number('SESSION_TTL_MINUTES', 60, 1, 1440) * 60000,
+    simulate: process.env.SIMULATE !== 'false', physicalDiagnostic, diagnosticCalibrationHash, dbMode: mode,
     attempts: number('LOGIN_MAX_ATTEMPTS', 5, 1, 20), lockMs: number('LOGIN_LOCK_MINUTES', 15, 1, 1440) * 60000,
     retentionDays: number('READING_RETENTION_DAYS', 90), saveSeconds: number('READING_SAVE_SECONDS', 10),
   };

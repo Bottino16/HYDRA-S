@@ -47,7 +47,7 @@ void scenarios(){
  {const uint32_t boot=0xfffff000UL;Sda::Control c(boot);c.setMode(Sda::AUTO,boot);s=good(boot+Config::BOOT_HOLD_MS);c.step(s,boot+Config::BOOT_HOLD_MS);CHECK(c.pumps[2]);step(c,s,boot+Config::BOOT_HOLD_MS+Config::MAX_CYCLE_MS[2]);CHECK(!c.pumps[2]);report.scenarios++;}
  {Sda::Debounced f;f.sample(true,0);CHECK(!f.valid);f.sample(false,20);f.sample(true,40);f.sample(true,40+Config::DEBOUNCE_MS-1);CHECK(!f.valid);f.sample(true,40+Config::DEBOUNCE_MS);CHECK(f.valid&&f.value);report.scenarios++;}
  {Sda::Median m;m.add(600,0);m.add(650,1);CHECK(!m.valid);m.add(700,2);CHECK(m.valid);CHECK(m.distance()==111);m.add(0,3);CHECK(!m.valid&&m.count==0);m.add(600,4);CHECK(!m.valid);m.add(Config::ULTRA_TIMEOUT_US+1,5);CHECK(!m.valid);report.scenarios++;}
- {uint8_t out=0;CHECK(Sda::soilPercent(800,800,300,out)&&out==0);CHECK(Sda::soilPercent(300,800,300,out)&&out==100);CHECK(!Sda::soilPercent(0,800,300,out));CHECK(!Sda::soilPercent(1023,800,300,out));CHECK(!Sda::soilPercent(500,300,800,out));report.scenarios++;}
+ {uint8_t out=0;CHECK(Sda::soilPercent(800,800,300,out)&&out==0);CHECK(Sda::soilPercent(300,800,300,out)&&out==100);CHECK(!Sda::soilPercent(0,800,300,out));CHECK(!Sda::soilPercent(1023,800,300,out));CHECK(Sda::soilPercent(500,300,800,out)&&out==40);CHECK(Sda::soilPercent(300,300,800,out)&&out==0);CHECK(Sda::soilPercent(800,300,800,out)&&out==100);CHECK(!Sda::soilPercent(500,500,500,out));report.scenarios++;}
 }
 void allTimers(){
  for(uint8_t id=1;id<=3;id++){

@@ -1,16 +1,21 @@
 // Sessão fica apenas no cookie httpOnly; nunca é construída no navegador.
 window.sdaReady = fetch('/api/me', {cache:'no-store'}).then(async response => {
+  if(response.redirected||!/^application\/(?:[\w.-]+\+)?json\b/i.test(response.headers.get('content-type')||''))throw new Error('Não foi possível validar a sessão. Confira se o servidor e o túnel ngrok estão ativos e recarregue a página.');
   if (!response.ok) { location.replace('/login.html'); throw new Error('Sessão encerrada.'); }
-  const data = await response.json();
+  let data;try{data=await response.json();}catch{throw new Error('Resposta de sessão inválida. Recarregue a página.');}
+  if(!data?.usuario||typeof data.csrfToken!=='string')throw new Error('Sessão não confirmada. Entre novamente.');
   window.sdaCsrf = data.csrfToken;
   document.addEventListener('DOMContentLoaded', () => renderStatus(data), {once:true});
   if(document.readyState !== 'loading') renderStatus(data);
   return data;
+}).catch(error=>{
+  const show=()=>{let banner=document.getElementById('sda-auth-error');if(!banner){banner=document.createElement('p');banner.id='sda-auth-error';banner.setAttribute('role','alert');(document.querySelector('main')||document.body).prepend(banner);}banner.textContent=error instanceof TypeError?'Servidor indisponível. Confira o HYDRA-S e o túnel ngrok e recarregue a página.':error.message;};
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',show,{once:true});else show();throw error;
 });
 function renderStatus(data) {
   let banner=document.getElementById('sda-system-banner');
   if(!banner){banner=document.createElement('div');banner.id='sda-system-banner';banner.setAttribute('role','status');banner.style.cssText='padding:12px;background:#17354a;color:#fff;border-radius:8px;margin-bottom:16px';(document.querySelector('main')||document.querySelector('.container')||document.body).prepend(banner);}
-  banner.textContent=(data.simulate?'MODO SIMULAÇÃO':'HARDWARE — validação física pendente')+' • '+(data.warning||'Banco conectado.');
+  banner.textContent=(data.diagnosticReadOnly?'DIAGNÓSTICO FÍSICO — somente leitura; bombas bloqueadas':data.simulate?'MODO SIMULAÇÃO':'HARDWARE — validação física pendente')+' • '+(data.warning||'Banco conectado.');
 }
 window.sdaRequest = async function(url, options={}) {
   await window.sdaReady;

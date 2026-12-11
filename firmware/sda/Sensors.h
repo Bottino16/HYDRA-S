@@ -25,7 +25,7 @@ struct Median {
  uint8_t percent()const{return uint8_t((Config::BOX_EMPTY_MM-distance())*100UL/(Config::BOX_EMPTY_MM-Config::BOX_FULL_MM));}
 };
 inline bool soilPercent(uint16_t raw,uint16_t dry,uint16_t wet,uint8_t &out){
- if(raw<Config::SOIL_RAW_MIN||raw>Config::SOIL_RAW_MAX||dry>1023||wet>1023||dry<=wet+50)return false;
- int32_t result=(int32_t(dry)-raw)*100L/(dry-wet);out=result<0?0:result>100?100:uint8_t(result);return true;
+ if(raw<Config::SOIL_RAW_MIN||raw>Config::SOIL_RAW_MAX||dry>1023||wet>1023||!(dry>wet+50||wet>dry+50))return false;
+ int32_t result=(int32_t(raw)-dry)*100L/(int32_t(wet)-dry);out=result<0?0:result>100?100:uint8_t(result);return true;
 }
 }

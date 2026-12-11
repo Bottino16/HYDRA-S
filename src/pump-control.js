@@ -16,6 +16,12 @@ class PumpControl{
  setMode(mode,now){for(let i=0;i<3;i++){this.off(i,now);this.requested[i]=false;}this.clearAutoDemand();this.mode=mode;this.heartbeat(now);}
  request(id,on,now,ms=0){if(!Number.isInteger(id)||id<1||id>3||typeof on!=='boolean'||this.mode!=='MANUAL'||!Number.isInteger(ms)||ms<0||ms>limits.cycles[id-1])return false;this.requested[id-1]=on;this.duration[id-1]=ms||limits.cycles[id-1];if(!on){this.off(id-1,now);for(let j=0;j<3;j++)if(!this.pumps[j])this.requested[j]=false;}this.heartbeat(now);return true;}
  step(s,now){
+  const relaxed=this.manualSimulation===true&&!this.manualSimulationFinite&&this.mode==='MANUAL';
+  if(relaxed){
+   this.alerts=0;this.linkLost=false;this.clearAutoDemand();
+   for(let i=0;i<3;i++){this.pumps[i]=!!this.requested[i];this.reasons[i]=R.OK;}
+   return; // SOMENTE controlador virtual. Sem sensores/temporizador de potencia.
+  }
   this.alerts=this.blockedAt!==null&&now-this.blockedAt<limits.alertHold?16:0;
   if(this.heartbeatAt===null||now-this.heartbeatAt>=limits.heartbeat){for(let i=0;i<3;i++){this.off(i,now);this.requested[i]=false;}this.clearAutoDemand();this.mode='MANUAL';this.linkLost=true;}
   if(this.linkLost)this.alerts|=A.LINK_LOST;
@@ -39,15 +45,15 @@ class PumpControl{
    else if(i===2&&s.soil>=this.wet)r=9;
    if(this.pumps[i]&&now-this.started[i]>=(this.mode==='MANUAL'?this.duration[i]:limits.cycles[i])){this.off(i,now);this.requested[i]=false;want[i]=false;r=6;this.alerts|=64;this.notifyBlocked(now);}
    if(r!==0||!want[i]){this.off(i,now);if(this.mode==='MANUAL'&&r!==0){this.requested[i]=false;want[i]=false;}}
-   if(r===0&&!this.pumps[i]&&this.stopped[i]!==null&&now-this.stopped[i]<limits.off[i])r=5;
+   if(!relaxed&&r===0&&!this.pumps[i]&&this.stopped[i]!==null&&now-this.stopped[i]<limits.off[i])r=5;
    this.reasons[i]=r;if(want[i]&&r!==0)this.alerts|=16;
   }
   let count=this.pumps.filter(Boolean).length;
   for(let offset=0;offset<3;offset++){
    const i=(this.nextPump+offset)%3;if(!want[i]||this.pumps[i]||this.reasons[i]!==0)continue;
-   if(count>=limits.max){this.reasons[i]=7;this.alerts|=128;continue;}
-   if(this.lastStart!==null&&now-this.lastStart<limits.gap){this.reasons[i]=8;this.alerts|=128;continue;}
-   this.pumps[i]=true;this.started[i]=now;this.lastStart=now;this.nextPump=(i+1)%3;count++;break;
+   if(!relaxed&&count>=limits.max){this.reasons[i]=7;this.alerts|=128;continue;}
+   if(!relaxed&&this.lastStart!==null&&now-this.lastStart<limits.gap){this.reasons[i]=8;this.alerts|=128;continue;}
+   this.pumps[i]=true;this.started[i]=now;this.lastStart=now;this.nextPump=(i+1)%3;count++;if(!relaxed)break;
   }
  }
 }

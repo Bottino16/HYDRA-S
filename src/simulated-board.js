@@ -1,8 +1,9 @@
 const {PumpControl,limits,R}=require('./pump-control');
 const {encode,decode}=require('./protocol');
 class SimulatedBoard{
- constructor(receive,{clock=Date.now,automatic=true}={}){
+ constructor(receive,{clock=Date.now,automatic=true,manualFlexible=true}={}){
   this.receive=receive;this.clock=clock;this.epoch=clock();this.control=new PumpControl();this.river=80;this.well=35;this.box=60;this.soil=42;this.rain=false;this.seq=0;this.lastCommand=null;this.lastTick=0;this.lastState=0;this.calibratingUntil=0;this.rawDry=limits.soilDry;this.rawWet=limits.soilWet;this.faults={};
+  this.control.manualSimulation=manualFlexible;
   this.send({type:'boot',manualSafe:true});this.tick();this.telemetry();
   if(automatic){this.timer=setInterval(()=>this.tick(),100);this.timer.unref();}
  }
@@ -26,12 +27,12 @@ class SimulatedBoard{
   if(this.lastCommand!==null&&((seq-this.lastCommand)>>>0)>=0x80000000||seq===this.lastCommand){this.send({type:'ack',cmd:seq,ok:false,code:10,pumps:[...c.pumps],modo:c.mode});return;}
   this.lastCommand=seq;let ok=true,code=0;
   if(data.cmd==='heartbeat')c.heartbeat(now);
-  else if(data.cmd==='setMode')c.setMode(data.mode,now);
-  else if(data.cmd==='pump')ok=c.request(data.id,data.on,now,data.ms||0);
+  else if(data.cmd==='setMode'){c.manualSimulationFinite=false;c.setMode(data.mode,now);}
+  else if(data.cmd==='pump'){if(data.on)c.manualSimulationFinite=!!data.ms;ok=c.request(data.id,data.on,now,data.ms||0);}
   else if(data.cmd==='setThresholds'){ok=data.dry>=1&&data.dry<data.wet&&data.wet<=100;if(ok){c.dry=data.dry;c.wet=data.wet;}}
   else if(data.cmd==='calibrate'){ok=c.mode==='MANUAL'&&!c.pumps.some(Boolean)&&data.dry>data.wet+50;if(ok){this.rawDry=data.dry;this.rawWet=data.wet;this.calibratingUntil=now+800;}}
   if(ok)c.heartbeat(now);c.step(this.input(now),now);
-  if(ok&&data.cmd==='pump'&&data.on){code=c.reasons[data.id-1];if(![R.OK,R.CAPACITY,R.START_GAP].includes(code)){c.request(data.id,false,now);ok=false;}}
+  if(ok&&data.cmd==='pump'&&data.on){code=c.reasons[data.id-1];if(code!==R.OK){c.request(data.id,false,now);ok=false;}}
   if(!ok&&data.cmd==='pump')c.notifyBlocked(now);
   if(!ok&&!code)code=12;
   this.send({type:'ack',cmd:seq,ok,code,pumps:[...c.pumps],modo:c.mode});

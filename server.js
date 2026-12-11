@@ -34,8 +34,10 @@ async function createApplication(options={}) {
   const store=options.store||new Store(cfg); await store.init();
   const app=express(), server=http.createServer(app);
   app.disable('x-powered-by');
+  // Somente o proxy local do túnel; não confiar indiscriminadamente em proxies.
+  if(cfg.ngrok){if(!cfg.simulate||cfg.host!=='127.0.0.1'||!cfg.secure||!cfg.origin.startsWith('https://'))throw Error('Configuração ngrok insegura.');app.set('trust proxy','loopback');}
   // Inline legado apenas na interface; conteúdo dinâmico de usuário usa textContent.
-  app.use(helmet({contentSecurityPolicy:{directives:{defaultSrc:["'self'"],scriptSrc:["'self'","'unsafe-inline'",'https://cdn.jsdelivr.net','https://unpkg.com'],scriptSrcAttr:["'unsafe-inline'"],styleSrc:["'self'","'unsafe-inline'",'https://fonts.googleapis.com'],fontSrc:["'self'",'https://fonts.gstatic.com','https://cdn.jsdelivr.net','https://unpkg.com','data:'],connectSrc:["'self'",'https://unpkg.com','https://cdn.jsdelivr.net'],imgSrc:["'self'",'data:'],upgradeInsecureRequests:null}},strictTransportSecurity:cfg.secure?undefined:false}));
+  app.use(helmet({contentSecurityPolicy:{directives:{defaultSrc:["'self'"],scriptSrc:["'self'","'unsafe-inline'",'https://cdn.jsdelivr.net','https://unpkg.com'],scriptSrcAttr:["'unsafe-inline'"],styleSrc:["'self'","'unsafe-inline'",'https://fonts.googleapis.com'],fontSrc:["'self'",'https://fonts.gstatic.com','https://cdn.jsdelivr.net','https://unpkg.com','data:'],connectSrc:["'self'",'https://unpkg.com','https://cdn.jsdelivr.net',...(cfg.ngrok?[cfg.origin.replace(/^https:/,'wss:')]:[])],imgSrc:["'self'",'data:'],upgradeInsecureRequests:null}},strictTransportSecurity:cfg.secure?undefined:false}));
   app.use(express.json({limit:'32kb'}));
   const sessionStore=new session.MemoryStore();
   const sessionMiddleware=session({name:'sda.sid',secret:cfg.secret,resave:false,saveUninitialized:false,store:sessionStore,cookie:{httpOnly:true,sameSite:'strict',secure:cfg.secure,maxAge:cfg.ttl}});
@@ -84,7 +86,7 @@ async function createApplication(options={}) {
       await new Promise((resolve,reject)=>sessionStore.destroy(id,error=>error?reject(error):resolve()));io.in('session:'+id).disconnectSockets(true);
     }
   }
-  app.get('/api/me',(req,res)=>res.json({usuario:publicUser(req.user),csrfToken:req.session.csrf,...store.status(),simulate:cfg.simulate}));
+  app.get('/api/me',(req,res)=>res.json({usuario:publicUser(req.user),csrfToken:req.session.csrf,...store.status(),simulate:cfg.simulate,diagnosticReadOnly:!!sim.diagnosticReadOnly}));
   app.post('/api/logout',asyncRoute(async(req,res)=>{const id=req.sessionID;await new Promise((resolve,reject)=>req.session.destroy(error=>error?reject(error):resolve()));io.in('session:'+id).disconnectSockets(true);res.clearCookie('sda.sid',{httpOnly:true,sameSite:'strict',secure:cfg.secure});res.json({sucesso:true});}));
   app.get('/api/usuarios',master,(req,res)=>res.json(store.users.map(publicUser)));
   app.post('/api/usuarios',master,asyncRoute(async(req,res)=>{const data=validUser(req.body);validatePassword(req.body.senha,data.usuario);data.senha_hash=await hashPassword(req.body.senha);res.status(201).json({sucesso:true,usuario:await store.createUser(data)});}));

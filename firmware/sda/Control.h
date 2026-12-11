@@ -24,11 +24,26 @@ class Control {
  void setMode(Mode value,uint32_t now){for(uint8_t i=0;i<3;i++){off(i,now);requested[i]=false;}clearAutoDemand();mode=value;heartbeat(now);}
  bool thresholds(uint8_t d,uint8_t w){if(d<1||d>=w||w>100)return false;dry=d;wet=w;return true;}
  bool request(uint8_t id,bool on,uint32_t now,uint32_t duration=0){
-  if(id<1||id>3||!Config::PUMP_OUTPUT_ENABLED[id-1]||mode!=MANUAL||duration>Config::MAX_CYCLE_MS[id-1])return false;
+  if(id<1||id>3||(on&&!Config::PUMP_OUTPUT_ENABLED[id-1])||mode!=MANUAL||duration>Config::MAX_CYCLE_MS[id-1])return false;
   const uint8_t i=id-1;requested[i]=on;manualDuration[i]=duration?duration:Config::MAX_CYCLE_MS[i];
   if(!on){off(i,now);for(uint8_t j=0;j<3;j++)if(!pumps[j])requested[j]=false;}heartbeat(now);return true;
  }
  void step(const Input &s,uint32_t now){
+#ifdef HYDRA_ISOLATED_OUTPUT_TEST
+  {
+  // Ensaio com cargas fisicamente desconectadas. Nao e controle de bombas.
+  alerts=0;
+  if(!seenHeartbeat||elapsed(now,heartbeatAt)>=Config::HEARTBEAT_MS){setMode(MANUAL,now);alerts=LINK_LOST;return;}
+  uint8_t count=0;for(uint8_t i=0;i<3;i++)if(pumps[i])count++;
+  for(uint8_t i=0;i<3;i++){
+   reasons[i]=OK;
+   if(pumps[i]&&elapsed(now,startedAt[i])>=(manualDuration[i]<15000?manualDuration[i]:15000)){off(i,now);requested[i]=false;reasons[i]=MAX_TIME;alerts|=TIME_LIMIT;count--;}
+   if(!requested[i]){if(pumps[i])count--;off(i,now);continue;}
+   if(!pumps[i]){if(count){requested[i]=false;reasons[i]=CAPACITY;continue;}pumps[i]=true;startedAt[i]=now;count++;}
+  }
+  return;
+  }
+#endif
   alerts=0;if(hasBlocked&&elapsed(now,blockedAt)<Config::ALERT_HOLD_MS)alerts|=BLOCKED;else hasBlocked=false;
   if(!seenHeartbeat||elapsed(now,heartbeatAt)>=Config::HEARTBEAT_MS){
    for(uint8_t i=0;i<3;i++){off(i,now);requested[i]=false;}clearAutoDemand();mode=MANUAL;linkLost=true;
@@ -56,7 +71,13 @@ class Control {
   for(uint8_t i=0;i<3;i++){
    Reason r=OK;
    if(boot)r=BOOT;
-   else if(!dht||(i==0&&(!fv[0]||!well))||(i==1&&(!well||!box||!ultra))||(i==2&&(!box||!ultra||!soil)))r=SENSOR;
+   // DHT é monitoramento ambiental, não prova hidráulica para nenhuma bomba.
+   // O legado mantém seu contrato; no integrado só sensores pertinentes bloqueiam.
+   else if(
+#ifndef HYDRA_INTEGRATED_OPERATIONAL
+    !dht||
+#endif
+    (i==0&&(!fv[0]||!well))||(i==1&&(!well||!box||!ultra))||(i==2&&(!box||!ultra||!soil)))r=SENSOR;
    else if((i==0&&!s.floats[0])||(i==1&&!s.floats[1])||(i==2&&!s.floats[3]))r=SOURCE_EMPTY;
    else if((i==0&&s.floats[2])||(i==1&&(s.floats[4]||s.boxPercent>=Config::BOX_MAX_PERCENT)))r=DEST_FULL;
    else if(i==2&&s.soil>=wet)r=SOIL_WET;

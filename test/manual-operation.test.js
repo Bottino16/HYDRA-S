@@ -4,6 +4,19 @@ const request=require('supertest'),{JSDOM}=require('jsdom');
 const {PumpControl,limits,R}=require('../src/pump-control'),{DeviceLink}=require('../src/device-link'),{encode,decode}=require('../src/protocol'),{SimulatedBoard}=require('../src/simulated-board');
 const input=(now,extra={})=>({floats:[true,true,false,true,false],validFloats:31,soil:10,boxPercent:60,soilValid:true,ultraValid:true,dhtValid:true,floatAt:now,soilAt:now,ultraAt:now,dhtAt:now,...extra});
 const state=()=>({type:'state',solo:10,temperatura:29.5,umidade_ar:68,caixa:60,boias:[true,true,false,true,false],pumps:[false,false,false],modo:'MANUAL',alertas:0});
+test('enchimento MANUAL B01/B02 aceita destino abaixo do mínimo e para no máximo sem religar',()=>{
+ for(const id of [1,2]){
+  const c=new PumpControl();let now=6000;
+  const empty=id===1?[true,false,false,true,false]:[true,true,false,false,false];
+  const half=id===1?[true,true,false,true,false]:[true,true,false,true,false];
+  const full=id===1?[true,true,true,true,false]:[true,true,false,true,true];
+  const step=(floats,boxPercent)=>{c.heartbeat(now);c.step(input(now,{floats,boxPercent}),now);};
+  c.request(id,true,now,limits.cycles[id-1]);step(empty,id===2?0:60);assert.equal(c.pumps[id-1],true);
+  now+=1000;step(half,60);assert.equal(c.pumps[id-1],true);
+  now+=1000;step(full,id===2?100:60);assert.equal(c.pumps[id-1],false);assert.equal(c.reasons[id-1],R.DEST_FULL);
+  now+=31000;step(half,60);assert.equal(c.pumps[id-1],false);assert.equal(c.mode,'MANUAL');
+ }
+});
 test('inicialização, heartbeat perdido e reinício mantêm MANUAL sem pedidos antigos',()=>{
  let c=new PumpControl();c.step(input(6000),6000);assert.equal(c.mode,'MANUAL');assert.deepEqual(c.pumps,[false,false,false]);c.setMode('AUTO',6000);c.step(input(6000),6000);assert.equal(c.pumps[2],true);
  c.step(input(16001),16001);assert.equal(c.mode,'MANUAL');assert.deepEqual(c.pumps,[false,false,false]);c.heartbeat(16002);c.step(input(16002),16002);assert.deepEqual(c.pumps,[false,false,false]);
@@ -31,7 +44,8 @@ test('Water Experience mantém OFF acessível durante ON pendente e ignora respo
  const initial={...state(),connected:true,simulate:true,pumps:[false,false,false],limites:limits,limiaresOperacionais:{dry:25,wet:40}};
  w.sdaReady=Promise.resolve({usuario:{nivel:'master'},simulate:false});w.socket={on:(name,fn)=>handlers[name]=fn};w.confirm=()=>true;w.sdaRequest=async(url,options)=>url==='/api/estado'?{ok:true,json:async()=>initial}:new Promise(resolve=>waiting.push({url,options,resolve}));
  w.eval(fs.readFileSync('public/digital-twin.js','utf8'));w.eval(fs.readFileSync('public/maquete.js','utf8'));await new Promise(r=>setTimeout(r,35));const d=w.document,start=d.querySelector('.pump-start'),stop=d.querySelector('.pump-stop');
- start.click();assert.equal(stop.disabled,false);stop.click();assert.equal(waiting.length,2);assert.equal(JSON.parse(waiting[1].options.body).on,false);
+ assert.equal(d.querySelector('#pump-card-1 input').value,'');assert.equal(d.querySelector('#pump-card-2 input').value,'');assert.equal(d.querySelector('#pump-card-3 input').value,'');
+ start.click();assert.equal(JSON.parse(waiting[0].options.body).ms,0);assert.equal(stop.disabled,false);stop.click();assert.equal(waiting.length,2);assert.equal(JSON.parse(waiting[1].options.body).on,false);
  waiting[1].resolve({ok:true,json:async()=>({ack:{pumps:[false,false,false]}})});await new Promise(r=>setImmediate(r));waiting[0].resolve({ok:true,json:async()=>({ack:{pumps:[true,false,false]}})});await new Promise(r=>setImmediate(r));assert.match(d.querySelector('#pump-card-1 .pump-feedback').textContent,/Desligamento confirmado/);
  handlers.estado_sistema({...initial,pumps:[true,false,false]});assert.equal(d.querySelector('#pump-card-1').dataset.state,'on');assert.match(d.querySelector('.operating-bar').textContent,/SOIL_WET/);handlers.disconnect();assert.equal(d.querySelector('#pump-card-1').dataset.state,'unknown');assert.equal(d.querySelectorAll('.pump-start').length,3);assert.ok(d.querySelector('#emergency-stop'));assert.match(d.querySelector('.operating-bar').textContent,/não confirmados/);
 });
@@ -47,8 +61,33 @@ test('integração HTTP/telemetria/histórico: MANUAL, três bombas, segurança,
   for(let id=1;id<=3;id++){now+=31000;healthy();let r=await post('/api/bombas/'+id,{on:true,ms:10000});assert.equal(r.status,200,r.body.mensagem);assert.equal(r.body.ack.pumps[id-1],true);now+=100;healthy();r=await post('/api/bombas/'+id,{on:false});assert.equal(r.status,200,r.body.mensagem);assert.equal(r.body.ack.pumps[id-1],false);board.telemetry();await instance.device.drain();const current=(await master.get('/api/estado')).body;assert.equal(current.modo,'MANUAL');assert.equal(current.pumps[id-1],false);assert.equal(current.temperatura,29.5);assert.equal(current.boias.length,5);}
   assert.ok(instance.store.actions.filter(a=>a.origem==='manual').length>=3);
  });
- await t.test('B03 SOIL_WET, origem seca e sensores inválidos permanecem bloqueados',async()=>{
-  now+=31000;healthy();board.soil=42;board.telemetry();let r=await post('/api/bombas/3',{on:true,ms:4000});assert.equal(r.status,409);assert.match(r.body.mensagem,/solo já úmido/);board.soil=10;board.box=5;board.telemetry();r=await post('/api/bombas/3',{on:true,ms:4000});assert.equal(r.status,409);board.box=60;board.faults.dht=true;r=await post('/api/bombas/3',{on:true,ms:4000});assert.equal(r.status,409);healthy();
+ await t.test('MANUAL HTTP liga tres simultaneamente com duracao opcional e confirma os tres OFF',async()=>{
+  now+=31000;healthy();await post('/api/modo',{mode:'MANUAL'});
+  const replies=await Promise.all([1,2,3].map(id=>post('/api/bombas/'+id,{on:true})));
+  for(const r of replies)assert.equal(r.status,200,r.body.mensagem);
+  assert.deepEqual(instance.device.snapshot().pumps,[true,true,true]);assert.equal(instance.device.snapshot().alertas&128,0);
+  for(const id of [1,2,3]){const r=await post('/api/bombas/'+id,{on:false});assert.equal(r.status,200);assert.equal(r.body.ack.pumps[id-1],false);}
+  assert.deepEqual(instance.device.snapshot().pumps,[false,false,false]);assert.equal(instance.device.snapshot().modo,'MANUAL');
+ });
+ await t.test('MANUAL virtual nao bloqueia por solo, origem ou sensores; desligamento continua confirmado',async()=>{
+  now+=31000;healthy();board.soil=100;board.box=0;board.faults.dht=true;board.telemetry();const r=await post('/api/bombas/3',{on:true});assert.equal(r.status,200);assert.equal(r.body.ack.pumps[2],true);assert.equal((await post('/api/bombas/3',{on:false})).status,200);healthy();
+ });
+ await t.test('agendamento concluído restaura AUTO; parada manual impede retomada',async()=>{
+  await instance.store.saveProfiles(1,[{nome:'Agendamento',limite:25,selecionado:true}]);
+  const profile=instance.store.profiles[0];
+  for(const interrupted of [false,true]){
+   now+=31000;healthy();board.soil=30;board.telemetry();
+   await post('/api/modo',{mode:'AUTO'});
+   await instance.store.saveSchedule(1,{hora:interrupted?'18:32':'18:31',duracao:1,ativo:true,diasMes:[9],perfilPlantaId:profile.id});
+   board.soil=10;board.telemetry();
+   await instance.device.scheduler.tick(new Date(interrupted?'2026-12-09T21:32:00Z':'2026-12-09T21:31:00Z'));
+   assert.equal(board.control.pumps[2],true);assert.equal(board.control.mode,'MANUAL');
+   if(interrupted)await post('/api/bombas/3',{on:false});
+   now+=60000;healthy();board.soil=30;board.telemetry();await instance.device.drain();await instance.device.tick();
+   assert.equal(board.control.mode,interrupted?'MANUAL':'AUTO');
+   assert.deepEqual(board.control.pumps,[false,false,false]);
+   await post('/api/modo',{mode:'MANUAL'});
+  }
  });
  await t.test('agendamento durante MANUAL é consumido bloqueado e não muda limiares',async()=>{
   await instance.store.saveProfiles(1,[{nome:'Teste manual',limite:55,selecionado:true}]);await instance.store.saveSchedule(1,{hora:'18:30',duracao:1,ativo:true,diasMes:[9],perfilPlantaId:instance.store.profiles[0].id});const before=board.control.wet;
@@ -65,7 +104,7 @@ test('integração HTTP/telemetria/histórico: MANUAL, três bombas, segurança,
   await post('/api/modo',{mode:'AUTO'});const replacement=new SimulatedBoard(line=>instance.device.link.receive(line),{clock:()=>now,automatic:false});board.close();board=replacement;now+=6000;healthy();await instance.device.tick();assert.equal(board.control.mode,'MANUAL');assert.deepEqual(board.control.pumps,[false,false,false]);assert.equal(instance.device.snapshot().operacaoPreparada,true);
  });
  await t.test('perda de heartbeat e reset não retomam AUTO; MASTER pode retomá-lo explicitamente',async()=>{
-  now+=31000;healthy();await post('/api/bombas/3',{on:true,ms:4000});now+=limits.heartbeat+1;board.tick();board.telemetry();assert.equal(board.control.mode,'MANUAL');assert.deepEqual(board.control.pumps,[false,false,false]);
+  now+=31000;healthy();await post('/api/bombas/3',{on:true,ms:4000});now+=limits.heartbeat+1;board.tick();board.telemetry();assert.equal(board.control.mode,'MANUAL');assert.equal(board.control.pumps[2],true);await post('/api/bombas/3',{on:false});
   instance.device.link.reset('Falha virtual');let r=await post('/api/bombas/3',{on:true,ms:4000});assert.equal(r.status,503);board.telemetry();await post('/api/modo',{mode:'AUTO'});assert.equal(board.control.mode,'AUTO');await post('/api/modo',{mode:'MANUAL'});assert.equal(board.control.mode,'MANUAL');
  });
  await t.test('parada de emergência confirma OFF e bloqueia ON até AUTO explícito',async()=>{

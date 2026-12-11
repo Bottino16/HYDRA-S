@@ -1,4 +1,8 @@
 node_modules/
+ngrok.yml
+ngrok.yaml
+.ngrok/
+.ngrok2/
 .env
 .env.*
 !.env.example

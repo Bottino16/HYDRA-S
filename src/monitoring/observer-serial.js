@@ -5,7 +5,7 @@ function portName(value){if(typeof value!=='string'||!/^COM[1-9][0-9]{0,3}$/i.te
 // Não enumera, não reconecta automaticamente e não expõe write/set/heartbeat.
 // O lock do SO é complementado por lease exclusiva entre processos do backend.
 class ObserverSerial {
- constructor({directory,Port=null,virtual=false}={}){this.directory=directory;this.Port=Port;this.virtual=virtual;this.port=null;this.release=null;this.opening=null;this.closing=null;this.cancelled=false;}
+ constructor({directory,Port=null,virtual=false,baudRate=115200}={}){if(![9600,115200].includes(baudRate))throw Error('Baud rate inválido.');this.baudRate=baudRate;this.directory=directory;this.Port=Port;this.virtual=virtual;this.port=null;this.release=null;this.opening=null;this.closing=null;this.cancelled=false;}
  async open(name,onEvent){
   name=portName(name);if(this.port||this.closing||owners.has(name))throw Error('Porta já reservada.');this.cancelled=false;
   if(!this.directory)throw Error('Diretório privado de lease obrigatório.');
@@ -18,7 +18,7 @@ class ObserverSerial {
   try{
    // Único ponto que conhece serialport: alcançado apenas após autorização explícita.
    const Port=this.Port||require('serialport').SerialPort;
-   const p=new Port({path:name,baudRate:115200,autoOpen:false,lock:true});this.port=p;
+   const p=new Port({path:name,baudRate:this.baudRate,autoOpen:false,lock:true});this.port=p;
    p.on('data',data=>{if(this.port===p)onEvent({type:'data',text:Buffer.isBuffer(data)?data.toString('utf8'):String(data)});});
    p.on('error',()=>{if(this.port===p){onEvent({type:'error'});void this.close();}});
    p.on('close',()=>{if(this.port===p){this.port=null;this.release?.();this.release=null;onEvent({type:'disconnect'});}});
